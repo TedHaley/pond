@@ -5,8 +5,8 @@ enum Daemon {
     static let base: URL = {
         let env = ProcessInfo.processInfo.environment
         // PENSIEVE_*: the names before the rename, read for one release
-        if let u = (env["PONDWIKI_URL"] ?? env["PENSIEVE_URL"]).flatMap(URL.init(string:)) { return u }
-        return URL(string: "http://127.0.0.1:\(env["PONDWIKI_PORT"] ?? env["PENSIEVE_PORT"] ?? "8790")")!
+        if let u = (env["POND_URL"] ?? env["PENSIEVE_URL"]).flatMap(URL.init(string:)) { return u }
+        return URL(string: "http://127.0.0.1:\(env["POND_PORT"] ?? env["PENSIEVE_PORT"] ?? "8790")")!
     }()
 
     static func call(_ path: String, post body: [String: Any]? = nil) -> [String: Any]? {
@@ -30,8 +30,8 @@ enum Daemon {
 
     /// The answer of /status in one line. Before the daemon's first count, the counts are absent.
     static func statusLine(_ s: [String: Any]?) -> String {
-        guard let s else { return "pond.wiki is not running" }
-        if s["opening"] as? Bool == true { return "pond.wiki opens its index…" }
+        guard let s else { return "pond is not running" }
+        if s["opening"] as? Bool == true { return "pond opens its index…" }
         if s["sessions"] == nil { return "Running · counting the index…" }
         let n = { (k: String) in (s[k] as? Int) ?? 0 }
         return "Running · \(n("sessions")) sessions · \(n("thoughts")) thoughts · \(n("repos")) repos"
@@ -66,32 +66,32 @@ enum Daemon {
     }
 }
 
-/// The `pondwiki` program: in the app when build.sh put it there, else the copy that install made.
+/// The `pond` program: in the app when build.sh put it there, else the copy that install made.
 @MainActor
 enum Program {
     static var path: String? {
-        let inApp = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/pondwiki").path
-        let installed = ("~/.pondwiki/bin/pondwiki" as NSString).expandingTildeInPath
+        let inApp = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/pond").path
+        let installed = ("~/.pond/bin/pond" as NSString).expandingTildeInPath
         // the copy that install made before the rename, until install runs again
         let old = ("~/.pensieve/bin/pensieve" as NSString).expandingTildeInPath
         return [inApp, installed, old].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     static func install() {
-        confirmAndRun(["install"], "Install pond.wiki?",
-                      "This starts the daemon at login, adds the MCP server to Claude Code and Codex, and adds the pond.wiki skills. "
+        confirmAndRun(["install"], "Install pond?",
+                      "This starts the daemon at login, adds the MCP server to Claude Code and Codex, and adds the pond skills. "
                       + "It also adds a memory block to ~/.claude/CLAUDE.md and a prompt hook to ~/.claude/settings.json. "
                       + "The hook starts in shadow mode: it logs what it would show and shows nothing.")
     }
 
     static func uninstall() {
-        confirmAndRun(["uninstall"], "Uninstall pond.wiki?",
+        confirmAndRun(["uninstall"], "Uninstall pond?",
                       "This stops the daemon and removes the MCP server, the skills, the memory block in CLAUDE.md and the "
-                      + "prompt hook. The index stays in ~/.pondwiki.")
+                      + "prompt hook. The index stays in ~/.pond.")
     }
 
     static func openData() {
-        NSWorkspace.shared.open(URL(fileURLWithPath: ("~/.pondwiki" as NSString).expandingTildeInPath))
+        NSWorkspace.shared.open(URL(fileURLWithPath: ("~/.pond" as NSString).expandingTildeInPath))
     }
 
     private static func confirmAndRun(_ args: [String], _ title: String, _ text: String) {
@@ -128,8 +128,8 @@ enum Program {
     }
 }
 
-/// pond.wiki has no Dock icon. The menu bar item shows what the daemon does and opens the settings window. All other
-/// use is through the `pondwiki` command and the agents' MCP tools.
+/// pond has no Dock icon. The menu bar item shows what the daemon does and opens the settings window. All other
+/// use is through the `pond` command and the agents' MCP tools.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
         menu.addItem(.separator())
-        menu.addItem(action("Quit pond.wiki Menu", #selector(quit), key: "q"))
+        menu.addItem(action("Quit pond Menu", #selector(quit), key: "q"))
     }
 
     @objc private func openSettings() {

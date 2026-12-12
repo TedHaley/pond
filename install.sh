@@ -1,24 +1,24 @@
 #!/bin/sh
-# Installs pond.wiki on a Mac:
+# Installs pond on a Mac:
 #   curl -fsSL https://pensieve.tools/install.sh | sh
-# Downloads the latest Pond.dmg, copies the app to ~/Applications, and runs `pondwiki install` from the app.
+# Downloads the latest Pond.dmg, copies the app to ~/Applications, and runs `pond install` from the app.
 # Install adds the background daemon, the MCP server for the agents on this Mac and the skills.
-# PONDWIKI_REF=v0.22.0 picks a release. PONDWIKI_APP=/path/Pond.app picks where the app goes.
-# PONDWIKI_NO_START=1 does not open the app. The PENSIEVE_* names of these settings still work.
+# POND_REF=v0.22.0 picks a release. POND_APP=/path/Pond.app picks where the app goes.
+# POND_NO_START=1 does not open the app. The PENSIEVE_* names of these settings still work.
 set -eu
 
 REPO_URL="https://github.com/TedHaley/pondwiki"
-REF="${PONDWIKI_REF:-${PENSIEVE_REF:-}}"
+REF="${POND_REF:-${PENSIEVE_REF:-}}"
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 if [ "$(uname)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
-  echo "pond.wiki runs on Macs with Apple silicon only."
+  echo "pond runs on Macs with Apple silicon only."
   exit 1
 fi
 
 tmp="$(mktemp -d)"
 trap 'hdiutil detach -quiet "$tmp/mnt" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-bold "Downloading pond.wiki…"
+bold "Downloading pond…"
 # Releases made before the rename have Pensieve.dmg only.
 NAME=""
 for name in Pond Pensieve; do
@@ -33,8 +33,8 @@ fi
 mkdir "$tmp/mnt"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/mnt" "$tmp/app.dmg"
 
-if [ "$NAME" = Pond ]; then HELPER=pondwiki; else HELPER=pensieve; fi
-APP="${PONDWIKI_APP:-${PENSIEVE_APP:-$HOME/Applications/$NAME.app}}"
+if [ "$NAME" = Pond ]; then HELPER=pond; else HELPER=pensieve; fi
+APP="${POND_APP:-${PENSIEVE_APP:-$HOME/Applications/$NAME.app}}"
 # Replacing the files of a running app can stop it. Quit it first, and open it again at the end.
 for id in wiki.pond.app tools.pensieve.app; do
   osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
@@ -53,17 +53,17 @@ if pkill -f "[.]local/bin/pensieve serve" 2>/dev/null; then
   echo "Stopped the 0.21 backend."
 fi
 
-bold "Installing pond.wiki…"
+bold "Installing pond…"
 "$APP/Contents/Helpers/$HELPER" install
 
-if [ "$HELPER" = pondwiki ]; then DATA="~/.pondwiki"; else DATA="~/.pensieve"; fi
+if [ "$HELPER" = pond ]; then DATA="~/.pond"; else DATA="~/.pensieve"; fi
 echo
-bold "pond.wiki is installed."
+bold "pond is installed."
 echo "  App:        $APP  (menu bar: status, query stats and settings)"
 echo "  Program:    $DATA/bin/$HELPER  ($HELPER status shows the progress of the first index)"
 echo "  Uninstall:  $DATA/bin/$HELPER uninstall"
 echo
 
-if [ -t 1 ] && [ -z "${PONDWIKI_NO_START:-${PENSIEVE_NO_START:-}}" ]; then
+if [ -t 1 ] && [ -z "${POND_NO_START:-${PENSIEVE_NO_START:-}}" ]; then
   open "$APP"
 fi

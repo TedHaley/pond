@@ -21,7 +21,7 @@ mod watch;
 
 use serde_json::{Value, json};
 
-const USAGE: &str = "usage: pondwiki <command> [options]
+const USAGE: &str = "usage: pond <command> [options]
 
     install [--memory]   start the daemon at login; add the MCP server to Claude Code and Codex, the skills, the
                          memory block in ~/.claude/CLAUDE.md and the prompt hook (shadow until calibrated);
@@ -39,18 +39,18 @@ const USAGE: &str = "usage: pondwiki <command> [options]
     decisions <topic>    earlier decisions about a topic from your other sessions and memory files [--limit 8]
                          [--since 2w] [--project name]
     name <thought> <name>  give a thought a name; an empty name gives the automatic name back
-                         <thought> is a number of the last list, an id (th_...), a pondwiki:// link, or words
+                         <thought> is a number of the last list, an id (th_...), a pond:// link, or words
                          that describe the work
                          (`name` takes a number or an id)
-    memory restore <id>  write a forgotten memory file back from pond.wiki's store [--version N: that version]
-    share init           write a sample share rules file (~/.pondwiki/share-rules.md) when there is none
+    memory restore <id>  write a forgotten memory file back from pond's store [--version N: that version]
+    share init           write a sample share rules file (~/.pond/share-rules.md) when there is none
     share status         for each repo: its project, if it shares, and the sessions and memories that export
     export               the session and memory chunks of shared projects as JSONL, with their vectors; it sends
                          nothing [--project slug] [--since RFC3339 time] [--out FILE, default stdout]
     serve               run the daemon in this terminal (launchd runs it after install)
     mcp                  MCP over stdio, bridged to the daemon (agents run this)
 
-Options: --port N (or PONDWIKI_PORT, default 8790), --data DIR (or PONDWIKI_DATA).";
+Options: --port N (or POND_PORT, default 8790), --data DIR (or POND_DATA).";
 
 /// The options that take a value, so that their values are not taken for items.
 const WITH_VALUE: [&str; 9] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version", "--out"];
@@ -61,7 +61,7 @@ fn tool(port: u16, name: &str, args: Value) -> Result<String, String> {
     let url = format!("/mcp?scope=auto&cwd={}&client=cli", http::encode(&cwd));
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}).to_string();
     let r = http::local(port, "POST", &url, Some(&body), std::time::Duration::from_secs(120))
-        .map_err(|e| format!("pond.wiki is not running on port {port}: {e}"))?;
+        .map_err(|e| format!("pond is not running on port {port}: {e}"))?;
     let v: Value = serde_json::from_str(&r.body).unwrap_or(Value::Null);
     let res = &v["result"];
     let text = res["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n");
@@ -126,7 +126,7 @@ fn cards(answer: &str) -> String {
     if out.is_empty() {
         return "No thought matches.".into();
     }
-    format!("{}\n\n`pondwiki open <number>` continues a thought in a new tab. `pondwiki recall <number>` prints its context.\n\
+    format!("{}\n\n`pond open <number>` continues a thought in a new tab. `pond recall <number>` prints its context.\n\
              Paste a link into a new agent session to continue that thought, or that session, there.",
             out.join("\n\n"))
 }
@@ -156,7 +156,7 @@ fn pick(port: u16, what: &str) -> Result<String, String> {
     }
     if let Ok(n) = what.parse::<usize>() {
         let ids: Vec<String> = std::fs::read_to_string(listed_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        return ids.get(n.wrapping_sub(1)).cloned().ok_or_else(|| format!("the last list of `pondwiki thoughts` has no thought {n}"));
+        return ids.get(n.wrapping_sub(1)).cloned().ok_or_else(|| format!("the last list of `pond thoughts` has no thought {n}"));
     }
     if what.is_empty() {
         return Err("give a number of the last list, a thought id (th_...), or words that describe the work".into());
@@ -185,7 +185,7 @@ fn open_thought(port: u16, what: &str, new: bool, print: bool) -> bool {
     let name = card["name"].as_str().unwrap_or("");
     let command = if new { card["start"].as_str() } else { card["resume"].as_str().or(card["start"].as_str()) };
     let Some(command) = command else {
-        eprintln!("pond.wiki has no agent command for \"{name}\": its sessions are not from Claude Code or Codex.");
+        eprintln!("pond has no agent command for \"{name}\": its sessions are not from Claude Code or Codex.");
         return false;
     };
     if print {
@@ -205,7 +205,7 @@ fn open_thought(port: u16, what: &str, new: bool, print: bool) -> bool {
     }
 }
 
-/// `pondwiki memory restore`. It writes no file itself: it asks the daemon on `port`.
+/// `pond memory restore`. It writes no file itself: it asks the daemon on `port`.
 fn memory_restore(port: u16, id: &str, version: Option<&str>) -> bool {
     let version = match version.map(str::parse::<u64>) {
         None => None,
@@ -232,13 +232,13 @@ fn memory_restore(port: u16, id: &str, version: Option<&str>) -> bool {
             false
         }
         Err(e) => {
-            eprintln!("pond.wiki is not running on port {port}: {e}");
+            eprintln!("pond is not running on port {port}: {e}");
             false
         }
     }
 }
 
-/// `pondwiki export`: JSONL of the shared projects to `out` or stdout, and a summary on stderr. It reads index.db
+/// `pond export`: JSONL of the shared projects to `out` or stdout, and a summary on stderr. It reads index.db
 /// itself; it does not need the daemon and sends nothing on the network.
 fn export(project: Option<String>, since: Option<&str>, out: Option<&str>) -> bool {
     let since = match since.map(chrono::DateTime::parse_from_rfc3339) {
@@ -264,21 +264,21 @@ fn export(project: Option<String>, since: Option<&str>, out: Option<&str>) -> bo
 
 /// The program's name before the rename. Install puts a link of this name next to the program for one release.
 const OLD_NAME: &str = "pensieve";
-const OLD_NAME_NOTE: &str = "pensieve is now pond.wiki. Use the pondwiki command; the pensieve name goes away in the next release.";
+const OLD_NAME_NOTE: &str = "pensieve is now pond. Use the pond command; the pensieve name goes away in the next release.";
 
 /// The program runs through the `pensieve` link.
 fn invoked_as_old_name() -> bool {
     std::env::args_os().next().is_some_and(|a| std::path::Path::new(&a).file_name().is_some_and(|n| n == OLD_NAME))
 }
 
-/// The daemon moves the data folder of before the rename (~/.pensieve) to ~/.pondwiki when install has not done it.
+/// The daemon moves the data folder of before the rename (~/.pensieve) to ~/.pond when install has not done it.
 /// A failure is not fatal: the data then stays in the old folder, which `store::data_dir` still finds.
 fn migrate_on_start() {
     match store::migrate_default_data_dir() {
         Err(e) => eprintln!("the data folder was not moved: {e}"),
         Ok(store::Migration::Moved) => eprintln!("moved ~/{} to ~/{}; ~/{} is a link to it for one release",
                                              store::LEGACY_DATA_DIR, store::DATA_DIR, store::LEGACY_DATA_DIR),
-        Ok(store::Migration::BothExist) => eprintln!("~/{} and ~/{} both exist; pond.wiki uses ~/{} and leaves ~/{} as it is",
+        Ok(store::Migration::BothExist) => eprintln!("~/{} and ~/{} both exist; pond uses ~/{} and leaves ~/{} as it is",
                                                  store::LEGACY_DATA_DIR, store::DATA_DIR, store::DATA_DIR, store::LEGACY_DATA_DIR),
         Ok(store::Migration::NotNeeded) => {}
     }
@@ -306,7 +306,7 @@ fn main() {
     }
     if let Some(d) = opt("--data") {
         // SAFETY: set once at start, before any thread runs
-        unsafe { std::env::set_var("PONDWIKI_DATA", d) };
+        unsafe { std::env::set_var("POND_DATA", d) };
     }
     let port: u16 = opt("--port").or_else(|| store::env_str("PORT")).and_then(|v| v.parse().ok()).unwrap_or(8790);
     // SAFETY: isatty only reads the descriptor's state
@@ -355,7 +355,7 @@ fn main() {
         Some("memory") => match rest.first().map(String::as_str) {
             Some("restore") if rest.len() == 2 => memory_restore(port, &rest[1], opt("--version").as_deref()),
             _ => {
-                eprintln!("usage: pondwiki memory restore <id> [--version N]");
+                eprintln!("usage: pond memory restore <id> [--version N]");
                 false
             }
         },
@@ -364,7 +364,7 @@ fn main() {
             show(match rest.first().map(String::as_str) {
                 Some("init") => index::share::init(&data),
                 Some("status") => index::share::status(&data, &home),
-                _ => Err("usage: pondwiki share init | pondwiki share status".into()),
+                _ => Err("usage: pond share init | pond share status".into()),
             })
         }
         Some("export") => export(opt("--project"), opt("--since").as_deref(), opt("--out").as_deref()),

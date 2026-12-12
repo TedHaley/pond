@@ -446,10 +446,10 @@ fn resume_command(session_id: &str, folder: &str) -> Option<String> {
     SESSION_ID.is_match(&id).then(|| format!("cd {} && {bin} {id}", quote(folder)))
 }
 
-/// The link to a thought, for the user to paste into an agent session or into `pondwiki open`.
-pub const THOUGHT_LINK: &str = "pondwiki://thought/";
-/// The link to one session, such as `pondwiki://session/claude:<uuid>`.
-pub const SESSION_LINK: &str = "pondwiki://session/";
+/// The link to a thought, for the user to paste into an agent session or into `pond open`.
+pub const THOUGHT_LINK: &str = "pond://thought/";
+/// The link to one session, such as `pond://session/claude:<uuid>`.
+pub const SESSION_LINK: &str = "pond://session/";
 
 /// What a pasted link names.
 #[derive(Debug, PartialEq)]
@@ -458,17 +458,17 @@ pub enum Link {
     Session(String),
 }
 
-/// The link scheme of pensieve, the old name of pond.wiki. Links of that scheme are still read.
+/// The link scheme of pensieve, the old name of pond. Links of that scheme are still read.
 pub const LEGACY_SCHEME: &str = "pensieve://";
 
-/// The thought or session that the first pondwiki link (or pensieve link) in `text` names. The text can hold other
+/// The thought or session that the first pond link (or pensieve link) in `text` names. The text can hold other
 /// words around it.
 pub fn link(text: &str) -> Option<Link> {
-    let at = ["pondwiki://", LEGACY_SCHEME].iter().filter_map(|s| text.find(s)).min()?;
+    let at = ["pond://", LEGACY_SCHEME].iter().filter_map(|s| text.find(s)).min()?;
     let rest = &text[at..];
     let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '`' | '"' | '\'' | ')' | ']' | '>' | '<')).unwrap_or(rest.len());
     let url = rest[..end].trim_end_matches(['.', ',', ';']);
-    let renamed = url.strip_prefix(LEGACY_SCHEME).map(|r| format!("pondwiki://{r}"));
+    let renamed = url.strip_prefix(LEGACY_SCHEME).map(|r| format!("pond://{r}"));
     let url = renamed.as_deref().unwrap_or(url);
     if let Some(id) = url.strip_prefix(THOUGHT_LINK).filter(|id| id.starts_with("th_")) {
         return Some(Link::Thought(id.to_string()));
@@ -477,7 +477,7 @@ pub fn link(text: &str) -> Option<Link> {
         .map(|s| Link::Session(s.to_string()))
 }
 
-/// The session and the exchange that a link to one exchange names, such as `pondwiki://session/claude:<uuid>#12`.
+/// The session and the exchange that a link to one exchange names, such as `pond://session/claude:<uuid>#12`.
 pub fn exchange_link(text: &str) -> Option<(String, i64)> {
     let Some(Link::Session(sid)) = link(text) else { return None };
     let at = text.find(&format!("{sid}#"))? + sid.len() + 1;
@@ -493,7 +493,7 @@ fn start_command(session_id: &str, folder: &str, id: &str, name: &str) -> Option
         "codex" => "codex",
         _ => return None,
     };
-    let prompt = format!("Continue my earlier work \"{name}\". First call the pondwiki `recall` tool with the thought {id}. \
+    let prompt = format!("Continue my earlier work \"{name}\". First call the pond `recall` tool with the thought {id}. \
                           Then tell me in two sentences where the work is.");
     let cd = if Path::new(folder).is_dir() { format!("cd {} && ", quote(folder)) } else { String::new() };
     Some(format!("{cd}{bin} {}", quote(&prompt)))
@@ -1159,20 +1159,20 @@ impl Index {
         format!("\n{}\n", cut(chunks.join("\n").trim(), BRIEF_CHARS))
     }
 
-    /// What the recall tool answers for `what`: a pasted pondwiki:// link, a session id in the forms that search
+    /// What the recall tool answers for `what`: a pasted pond:// link, a session id in the forms that search
     /// gives (`session:claude:<uuid>`, `session:claude:memory/<folder>/<stem>`, `claude:<uuid>`), a thought id
     /// (th_...), or words that describe the work. Errors when `what` is empty or names nothing.
     pub fn recall(&self, what: &str) -> Result<String, String> {
         let what = what.trim();
         if what.is_empty() {
-            return Err("recall needs a thought: a thought id (th_...), a pondwiki:// link, a session id, or words that \
+            return Err("recall needs a thought: a thought id (th_...), a pond:// link, a session id, or words that \
                         describe the work".into());
         }
         if let Some((sid, k)) = exchange_link(what) {
-            return self.exchange_brief(&sid, k).ok_or_else(|| format!("pond.wiki has no exchange {k} in session {sid}"));
+            return self.exchange_brief(&sid, k).ok_or_else(|| format!("pond has no exchange {k} in session {sid}"));
         }
         let id = match link(what) {
-            Some(Link::Session(sid)) => return self.session_brief(&sid).ok_or_else(|| format!("pond.wiki has no session {sid}")),
+            Some(Link::Session(sid)) => return self.session_brief(&sid).ok_or_else(|| format!("pond has no session {sid}")),
             Some(Link::Thought(id)) => id,
             None => what.to_string(),
         };
@@ -1182,7 +1182,7 @@ impl Index {
                 return Ok(b);
             }
             if id.starts_with("session:") {
-                return Err(format!("pond.wiki has no session {sid}"));
+                return Err(format!("pond has no session {sid}"));
             }
             if id.starts_with("th_") {
                 return self.thought_brief(&id).ok_or_else(|| format!("no thought {id}"));
@@ -1367,41 +1367,41 @@ mod tests {
 
     #[test]
     fn link_finds_the_thought_or_session_in_pasted_text() {
-        assert_eq!(link("pondwiki://thought/th_ab12"), Some(Link::Thought("th_ab12".into())));
-        assert_eq!(link("continue `pondwiki://thought/th_ab12`."), Some(Link::Thought("th_ab12".into())));
-        assert_eq!(link("pondwiki://session/claude:1f2e-33"), Some(Link::Session("claude:1f2e-33".into())));
-        assert_eq!(link("pondwiki://thought/x"), None);
-        assert_eq!(link("pondwiki://session/abc"), None);
+        assert_eq!(link("pond://thought/th_ab12"), Some(Link::Thought("th_ab12".into())));
+        assert_eq!(link("continue `pond://thought/th_ab12`."), Some(Link::Thought("th_ab12".into())));
+        assert_eq!(link("pond://session/claude:1f2e-33"), Some(Link::Session("claude:1f2e-33".into())));
+        assert_eq!(link("pond://thought/x"), None);
+        assert_eq!(link("pond://session/abc"), None);
         // links of the name before the rename
         assert_eq!(link("continue `pensieve://thought/th_ab12`."), Some(Link::Thought("th_ab12".into())));
         assert_eq!(link("pensieve://session/claude:1f2e-33"), Some(Link::Session("claude:1f2e-33".into())));
         assert_eq!(link("pensieve://thought/x"), None);
-        assert_eq!(link("see pensieve://session/claude:a then pondwiki://thought/th_b"), Some(Link::Session("claude:a".into())));
+        assert_eq!(link("see pensieve://session/claude:a then pond://thought/th_b"), Some(Link::Session("claude:a".into())));
         assert_eq!(link("th_ab12"), None);
     }
 
     #[test]
     fn a_link_to_an_exchange_gives_that_exchange_and_its_neighbours() {
-        assert_eq!(link("pondwiki://session/claude:1f2e-33#4"), Some(Link::Session("claude:1f2e-33".into())));
-        assert_eq!(exchange_link("see `pondwiki://session/claude:1f2e-33#4`."), Some(("claude:1f2e-33".into(), 4)));
+        assert_eq!(link("pond://session/claude:1f2e-33#4"), Some(Link::Session("claude:1f2e-33".into())));
+        assert_eq!(exchange_link("see `pond://session/claude:1f2e-33#4`."), Some(("claude:1f2e-33".into(), 4)));
         assert_eq!(exchange_link("pensieve://session/claude:1f2e-33#12"), Some(("claude:1f2e-33".into(), 12)));
-        assert_eq!(exchange_link("pondwiki://session/claude:1f2e-33"), None);
-        assert_eq!(exchange_link("pondwiki://session/claude:1f2e-33#x"), None);
+        assert_eq!(exchange_link("pond://session/claude:1f2e-33"), None);
+        assert_eq!(exchange_link("pond://session/claude:1f2e-33#x"), None);
 
         let ix = testing::index();
         let mut turns = PARSER.to_vec();
         turns.extend(DEPLOY);
         add(&ix, &session("claude:aaaaaaaa", "Parser grammar", &turns));
         ix.thoughts_rebuild(60.0, &|_| {});
-        let one = ix.recall("pondwiki://session/claude:aaaaaaaa#1").unwrap();
+        let one = ix.recall("pond://session/claude:aaaaaaaa#1").unwrap();
         assert!(one.starts_with("# Exchange 1 of session: Parser grammar"), "{one}");
         assert!(one.contains("> now add a test for the parser grammar"), "{one}");
         assert!(one.contains("> added the parser grammar test"), "{one}");
         assert!(one.contains("Prompts before it:\n- 0: the parser drops tokens"), "{one}");
         assert!(one.contains("Prompts after it:\n- 2: deploy the kubernetes cluster"), "{one}");
         assert!(one.contains("It is part of thought th_"), "{one}");
-        assert!(ix.recall("pondwiki://session/claude:aaaaaaaa#99").unwrap_err().contains("no exchange 99"));
-        assert!(ix.recall("pondwiki://session/claude:aaaaaaaa").unwrap().starts_with("# Session: Parser grammar"));
+        assert!(ix.recall("pond://session/claude:aaaaaaaa#99").unwrap_err().contains("no exchange 99"));
+        assert!(ix.recall("pond://session/claude:aaaaaaaa").unwrap().starts_with("# Session: Parser grammar"));
     }
 
     #[test]
@@ -1419,7 +1419,7 @@ mod tests {
         assert!(ix.recall("   ").is_err());
         let memory = ix.recall("session:claude:memory/-work-app/style").unwrap();
         assert!(memory.contains("Use tabs, never spaces."), "{memory}");
-        assert_eq!(ix.recall("pondwiki://session/claude:memory/-work-app/style").unwrap(), memory);
+        assert_eq!(ix.recall("pond://session/claude:memory/-work-app/style").unwrap(), memory);
         assert_eq!(ix.recall("pensieve://session/claude:memory/-work-app/style").unwrap(), memory);
         let brief = ix.recall("claude:aaaaaaaa").unwrap();
         assert!(brief.starts_with("# Session: Parser grammar"), "{brief}");

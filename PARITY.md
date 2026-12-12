@@ -26,7 +26,7 @@ that does not build does not stop the others. It joins the workspace when the ap
 - A crate does no I/O to another crate's tables. The app passes plain inputs in and gets plain outputs back.
 - Tests use neutral fixtures. No real repo names, paths or people.
 - Parity is measured against 0.21 on the same inputs: its Python functions (`.venv/bin/python`) or its live API
-  (`http://127.0.0.1:8765`). Never write to `~/.pondwiki`; read a copy.
+  (`http://127.0.0.1:8765`). Never write to `~/.pond`; read a copy.
 
 ## Status
 
@@ -68,11 +68,11 @@ that does not build does not stop the others. It joins the workspace when the ap
 - [x] app: import from 0.21 also copies the collected documents, connections, sign-ins, People tables and the
   embedding cache
 - [x] menu bar app: `mac/` builds `Pond.app` with the daemon inside (`wiki.pond`, scheme
-  `pondwiki://`, port 8790)
+  `pond://`, port 8790)
 
 ## Differences from 0.21 to settle
 
 - `thread --agent` returns the 0.21 page JSON, not the shorter agent JSON of `cards.render_agent`.
-- `pondwiki serve` does not open the browser. `pondwiki open` does.
+- `pond serve` does not open the browser. `pond open` does.
 - `transcript` reads Claude Code sessions only, until the index crate brings the parsers of the other agents.
 - Thread ids are `tl_…` (a hash of session and branch), not `th_…`. Hand-set states of 0.21 do not carry over.

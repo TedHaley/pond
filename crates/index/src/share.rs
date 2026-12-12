@@ -42,10 +42,10 @@ pub const TEXT_CAP: usize = 16 * 1024;
 const REFS_MAX: usize = 20;
 
 /// The sample rules file that `share init` writes.
-pub const SAMPLE: &str = r###"# pond.wiki share rules
+pub const SAMPLE: &str = r###"# pond share rules
 
 <!--
-pond.wiki reads this file when you run `pondwiki export` or `pondwiki share status`.
+pond reads this file when you run `pond export` or `pond share status`.
 Only session and memory chunks of shared projects go into an export. File contents never go.
 
 Each project starts with "## project: <slug>". Then:
@@ -104,7 +104,7 @@ pub struct Rules {
     pub projects: Vec<Project>,
     /// (kind, value) of each blocked subject, lowercase.
     pub blocked: Vec<(String, String)>,
-    /// Lines that pond.wiki did not use, and projects with no share line.
+    /// Lines that pond did not use, and projects with no share line.
     pub warnings: Vec<String>,
 }
 
@@ -181,7 +181,7 @@ pub fn parse(text: &str, home: &Path) -> Result<Rules, String> {
             } else if lower == "blocked" {
                 section = Section::Blocked;
             } else {
-                r.warnings.push(format!("line {at}: pond.wiki does not know the section \"{h}\"; it does not use its lines"));
+                r.warnings.push(format!("line {at}: pond does not know the section \"{h}\"; it does not use its lines"));
                 section = Section::None;
             }
             continue;
@@ -208,7 +208,7 @@ pub fn parse(text: &str, home: &Path) -> Result<Rules, String> {
                 } else if let Some(e) = item {
                     p.entries.push(parse_entry(e, home).map_err(|e| format!("line {at}: {e}"))?);
                 } else {
-                    r.warnings.push(format!("line {at}: not an entry or a share line; pond.wiki does not use it"));
+                    r.warnings.push(format!("line {at}: not an entry or a share line; pond does not use it"));
                 }
             }
             Section::Blocked => match item.unwrap_or(l).split_once(':') {
@@ -217,7 +217,7 @@ pub fn parse(text: &str, home: &Path) -> Result<Rules, String> {
                 }
                 _ => r.warnings.push(format!("line {at}: a blocked line is \"kind: value\"")),
             },
-            Section::None => r.warnings.push(format!("line {at}: not in a section; pond.wiki does not use it")),
+            Section::None => r.warnings.push(format!("line {at}: not in a section; pond does not use it")),
         }
     }
     for (p, seen) in r.projects.iter().zip(&share_seen) {
@@ -778,7 +778,7 @@ pub fn status_table(rules: &Rules, t: &Tally) -> String {
         out.push(format!("{repo:<48} {project:<14} {share:<9} {:>8} {:>8} {:>8} {:>8}", c.ex_out, c.ex_local, c.mem_out, c.mem_local));
     }
     out.push(String::new());
-    out.push("A record that relates to two repos counts in both rows. \"out\" is what `pondwiki export` writes now.".into());
+    out.push("A record that relates to two repos counts in both rows. \"out\" is what `pond export` writes now.".into());
     out.join("\n")
 }
 
@@ -786,7 +786,7 @@ pub fn status_table(rules: &Rules, t: &Tally) -> String {
 pub fn load_rules(data: &Path, home: &Path) -> Result<Rules, String> {
     let p = data.join(RULES_FILE);
     let text = std::fs::read_to_string(&p)
-        .map_err(|_| format!("{} does not exist. Run `pondwiki share init` to write a sample.", p.display()))?;
+        .map_err(|_| format!("{} does not exist. Run `pond share init` to write a sample.", p.display()))?;
     parse(&text, home).map_err(|e| format!("{}: {e}", p.display()))
 }
 
@@ -802,11 +802,11 @@ pub fn open_index(data: &Path) -> Result<Connection, String> {
     Ok(c)
 }
 
-/// `pondwiki share init`: write the sample rules file when there is none. Ok is the message for the user.
+/// `pond share init`: write the sample rules file when there is none. Ok is the message for the user.
 pub fn init(data: &Path) -> Result<String, String> {
     let p = data.join(RULES_FILE);
     if p.exists() {
-        return Ok(format!("{} exists; pond.wiki did not change it", p.display()));
+        return Ok(format!("{} exists; pond did not change it", p.display()));
     }
     std::fs::write(&p, SAMPLE).map_err(|e| format!("write {}: {e}", p.display()))?;
     Ok(format!("wrote {}. Change the projects to yours.", p.display()))
@@ -818,7 +818,7 @@ fn warn(rules: &Rules) {
     }
 }
 
-/// `pondwiki share status`.
+/// `pond share status`.
 pub fn status(data: &Path, home: &Path) -> Result<String, String> {
     let rules = load_rules(data, home)?;
     warn(&rules);
@@ -828,7 +828,7 @@ pub fn status(data: &Path, home: &Path) -> Result<String, String> {
     Ok(format!("{}\n\n{}", status_table(&rules, &t), summary(&t)))
 }
 
-/// `pondwiki export`: JSONL to `out` (a file, mode 0600) or to stdout. Ok is the summary for stderr.
+/// `pond export`: JSONL to `out` (a file, mode 0600) or to stdout. Ok is the summary for stderr.
 pub fn export(data: &Path, home: &Path, opts: &Opts, out: Option<&Path>) -> Result<String, String> {
     let rules = load_rules(data, home)?;
     warn(&rules);
@@ -904,7 +904,7 @@ mod tests {
     fn patterns_match() {
         assert!(remote_matches("github.com/me/*", "github.com/me/app"));
         assert!(remote_matches("github.com/*/app", "github.com/you/app"));
-        assert!(remote_matches("github.com/me/pond*", "github.com/me/pondwiki"));
+        assert!(remote_matches("github.com/me/pond*", "github.com/me/pond"));
         assert!(!remote_matches("github.com/me/*", "gitlab.com/me/app"));
         assert!(!remote_matches("github.com/me/*", "github.com/me/a/b"));
         assert!(folder_matches("/Users/me/scratch/**", "/Users/me/scratch"));

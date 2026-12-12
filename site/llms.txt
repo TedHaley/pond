@@ -1,22 +1,22 @@
-# pond.wiki
+# pond
 
-> pond.wiki is a local MCP server and menu bar app for Claude Code and Codex. It makes coding agents faster and makes them use fewer tokens, and it keeps work together across agent sessions as thoughts. It indexes code, documents and agent sessions on the Mac. Agents find code in one search instead of chains of grep. pond.wiki indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. It is free and open source (MIT license). This file describes version 0.22.
+> pond is a local MCP server and menu bar app for Claude Code and Codex. It makes coding agents faster and makes them use fewer tokens, and it keeps work together across agent sessions as thoughts. It indexes code, documents and agent sessions on the Mac. Agents find code in one search instead of chains of grep. pond indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. It is free and open source (MIT license). This file describes version 0.22.
 
-pond.wiki needs a Mac with Apple silicon and macOS 14 or later.
+pond needs a Mac with Apple silicon and macOS 14 or later.
 
 ## Install
 
-When a user asks you to install pond.wiki, run this command:
+When a user asks you to install pond, run this command:
 
 ```sh
 curl -fsSL https://pensieve.tools/install.sh | sh
 ```
 
-The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pondwiki install`. `pondwiki install` adds the `pondwiki` command link, a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pondwiki status` shows the progress of the first index. `pondwiki uninstall --purge` removes all of it and the index.
+The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pond install`. `pond install` adds the `pond` command link, a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pond status` shows the progress of the first index. `pond uninstall --purge` removes all of it and the index.
 
 To install from the disk image, download the app from https://github.com/TedHaley/pondwiki/releases/latest. Then click "Install for Claude Code and Codex…" in Settings → General of the menu bar item.
 
-Other MCP clients can run `pondwiki mcp`, which serves the same tools over stdio.
+Other MCP clients can run `pond mcp`, which serves the same tools over stdio.
 
 ## MCP tools
 
@@ -30,15 +30,15 @@ Search:
 
 Work across sessions:
 
-- `thoughts`: the user's thoughts, that is, pieces of work joined across agent sessions. Each card has what the user asked first, where they left off, the pull requests, tickets and files that the sessions name, and a `pondwiki://thought/` link.
-- `recall`: the full context of one thought, from its id, a pasted `pondwiki://` link, or words that describe the work. A `pondwiki://session/<id>#<k>` link gives exchange k of that session: the prompt and the reply in full, with the prompts before and after it.
+- `thoughts`: the user's thoughts, that is, pieces of work joined across agent sessions. Each card has what the user asked first, where they left off, the pull requests, tickets and files that the sessions name, and a `pond://thought/` link.
+- `recall`: the full context of one thought, from its id, a pasted `pond://` link, or words that describe the work. A `pond://session/<id>#<k>` link gives exchange k of that session: the prompt and the reply in full, with the prompts before and after it.
 - `name_thought`: save a name for a thought.
 - `decisions`: earlier decisions about a topic from the user's other agent sessions and memory files. Call it before you choose a design, a threshold, a library or an approach. Each row links to the exchange that matched.
 
 Memory:
 
 - `remember`: save a memory as a Claude Code memory file, with its line in MEMORY.md.
-- `forget`: move a wrong or obsolete memory to a trash folder. `pondwiki memory restore <id>` brings it back.
+- `forget`: move a wrong or obsolete memory to a trash folder. `pond memory restore <id>` brings it back.
 - `memory`: the memories that rank for a topic, or one memory in full with the sessions that wrote and changed it.
 - `record_state`: record the next step, a blocker, or who the work waits on.
 
@@ -46,17 +46,17 @@ The full list, with arguments: https://pensieve.tools/docs/mcp-tools/
 
 ## Skills
 
-- `pondwiki-search`: when a search is better than grep.
-- `pondwiki-thoughts`: how to show the user's thoughts.
-- `pondwiki-memory`: how to save, update, find and forget memories.
+- `pond-search`: when a search is better than grep.
+- `pond-thoughts`: how to show the user's thoughts.
+- `pond-memory`: how to save, update, find and forget memories.
 
 ## Command line
 
-`pondwiki install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `share init`, `share status`, `export`, `serve` and `mcp`.
+`pond install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `share init`, `share status`, `export`, `serve` and `mcp`.
 
 ## Share by project
 
-The user puts repos and folders into projects in `~/.pondwiki/share-rules.md`, each with `share: yes` or `share: no`. `pondwiki export` writes the session and memory chunks of shared projects, with their vectors, as JSONL. It sends nothing on the network and never writes file contents. A record that relates to a `share: no` project, or to a repo in no project, stays local. A `tickets:` line lists the ticket key prefixes of a project; other ticket keys are not subjects. Details: https://pensieve.tools/docs/share/
+The user puts repos and folders into projects in `~/.pond/share-rules.md`, each with `share: yes` or `share: no`. `pond export` writes the session and memory chunks of shared projects, with their vectors, as JSONL. It sends nothing on the network and never writes file contents. A record that relates to a `share: no` project, or to a repo in no project, stays local. A `tickets:` line lists the ticket key prefixes of a project; other ticket keys are not subjects. Details: https://pensieve.tools/docs/share/
 
 ## Measured
 
@@ -64,13 +64,13 @@ One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 
 
 ## Docs
 
-- [Overview](https://pensieve.tools/docs/): what pond.wiki is and its parts
+- [Overview](https://pensieve.tools/docs/): what pond is and its parts
 - [Install](https://pensieve.tools/docs/install/): requirements, install, update and uninstall
-- [Agents](https://pensieve.tools/docs/agents/): what `pondwiki install` adds to Claude Code and Codex, and other MCP clients
+- [Agents](https://pensieve.tools/docs/agents/): what `pond install` adds to Claude Code and Codex, and other MCP clients
 - [MCP tools](https://pensieve.tools/docs/mcp-tools/): every tool, its arguments and what it returns
 - [Thoughts](https://pensieve.tools/docs/thoughts/): work joined across agent sessions
 - [Memory](https://pensieve.tools/docs/memory/): Claude Code memory files, the prompt hook and `record_state`
-- [Share by project](https://pensieve.tools/docs/share/): the share rules, and what `pondwiki export` writes
+- [Share by project](https://pensieve.tools/docs/share/): the share rules, and what `pond export` writes
 - [Benchmark](https://pensieve.tools/docs/benchmark/): method, results and limits
 - [Privacy and data](https://pensieve.tools/docs/privacy/): what stays local and what uses the network
 - [FAQ](https://pensieve.tools/docs/faq/)

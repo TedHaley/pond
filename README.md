@@ -1,4 +1,4 @@
-# pond.wiki
+# pond
 
 <!-- mcp-name: io.github.TedHaley/pondwiki -->
 
@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pensieve.tools)
 
-pond.wiki makes your coding agents faster and makes them use fewer tokens, and it keeps your work together across
+pond makes your coding agents faster and makes them use fewer tokens, and it keeps your work together across
 agent sessions as thoughts.
 
 It has four parts:
@@ -15,28 +15,28 @@ It has four parts:
   priority and starts work only on file events.
 - **An MCP server** for your agents: search (`search`, `read`, `similar`, `repo`), work across sessions (`thoughts`,
   `recall`, `name_thought`, `decisions`) and memory (`remember`, `forget`, `memory`, `record_state`).
-- **Three skills.** `pondwiki-search` tells agents when a search is better than grep. `pondwiki-thoughts` tells them
-  how to show your thoughts. `pondwiki-memory` tells them how to save and find memories.
+- **Three skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
+  how to show your thoughts. `pond-memory` tells them how to save and find memories.
 - **A menu bar item** that shows the status, the query stats and the settings.
 
-Everything stays on your Mac. pond.wiki has one model, EmbeddingGemma, for the embeddings. It has no text model.
+Everything stays on your Mac. pond has one model, EmbeddingGemma, for the embeddings. It has no text model.
 
-The command and the MCP server have the name `pondwiki`.
+The command and the MCP server have the name `pond`.
 
 ## Install
 
-pond.wiki needs a Mac with Apple silicon and macOS 14 or later.
+pond needs a Mac with Apple silicon and macOS 14 or later.
 
 ```bash
 curl -fsSL https://pensieve.tools/install.sh | sh
 ```
 
-`pondwiki install` adds the `pondwiki` command link, a LaunchAgent, the MCP server for Claude Code and Codex, the skills, the memory block in
-`~/.claude/CLAUDE.md` and the prompt hook in shadow mode. `pondwiki uninstall --purge` removes all of them and the
+`pond install` adds the `pond` command link, a LaunchAgent, the MCP server for Claude Code and Codex, the skills, the memory block in
+`~/.claude/CLAUDE.md` and the prompt hook in shadow mode. `pond uninstall --purge` removes all of them and the
 index.
 
-pond.wiki was named pensieve before. If the old install is on your Mac, `pondwiki install` stops the old daemon and
-moves `~/.pensieve` to `~/.pondwiki`. It does not copy or delete data. It replaces the old MCP server, skills, memory
+pond was named pensieve before. If the old install is on your Mac, `pond install` stops the old daemon and
+moves `~/.pensieve` to `~/.pond`. It does not copy or delete data. It replaces the old MCP server, skills, memory
 block and prompt hook. A `~/.pensieve` link and a `pensieve` command link stay until the next release.
 `pensieve://` links and `PENSIEVE_*` variables still work.
 
@@ -45,18 +45,18 @@ To build from source, use Rust and the Swift command-line tools:
 ```bash
 cargo build --release
 sh mac/build.sh
-target/release/pondwiki install
+target/release/pond install
 ```
 
 ## Memory
 
-pond.wiki indexes the Claude Code memory files in `~/.claude/projects/*/memory` and writes them through `remember`.
+pond indexes the Claude Code memory files in `~/.claude/projects/*/memory` and writes them through `remember`.
 Agents find memories with the `memory` tool when a memory applies, not at the start of each session. Each memory
 links to the sessions that read or changed it. `record_state` keeps the next step and the blocker of each piece of
 work.
 
 The prompt hook adds memories to a prompt only when their score is above a measured floor. It starts in shadow
-mode: it logs what it would show and shows nothing. `pondwiki status` shows its mode.
+mode: it logs what it would show and shows nothing. `pond status` shows its mode.
 
 ## Query stats
 
@@ -65,37 +65,37 @@ saving is an estimate from a model of grep hunts in agent transcripts.
 
 ## Thoughts
 
-A thought is one piece of work that pond.wiki joins across your agent sessions, with its pull requests, tickets and
+A thought is one piece of work that pond joins across your agent sessions, with its pull requests, tickets and
 files. Ask your agent "where did I leave off?", or use the terminal:
 
 ```bash
-pondwiki thoughts            # a numbered list of your work
-pondwiki open 2              # continue thought 2 in a new tab
-pondwiki open 2 --new        # start a new session that reads thought 2
-pondwiki recall 2            # print the full context of thought 2
-pondwiki watch               # a list of the newest thoughts that refreshes itself
+pond thoughts            # a numbered list of your work
+pond open 2              # continue thought 2 in a new tab
+pond open 2 --new        # start a new session that reads thought 2
+pond recall 2            # print the full context of thought 2
+pond watch               # a list of the newest thoughts that refreshes itself
 ```
 
-Each thought has a `pondwiki://thought/th_…` link. Paste the link into an agent session to continue that work.
+Each thought has a `pond://thought/th_…` link. Paste the link into an agent session to continue that work.
 
 ## Search
 
 ```bash
-pondwiki search "retry logic for webhooks" --kind code
+pond search "retry logic for webhooks" --kind code
 ```
 
 Agents use the same search through MCP.
 
 ## Export
 
-`pondwiki export` writes the session and memory chunks of the projects that you share, with their vectors, as JSONL.
+`pond export` writes the session and memory chunks of the projects that you share, with their vectors, as JSONL.
 It only writes a file or stdout. It sends nothing on the network. File contents and file vectors never go into an
 export.
 
 ```bash
-pondwiki share init          # write a sample rules file to ~/.pondwiki/share-rules.md
-pondwiki share status        # for each repo: its project, and what exports and what stays local
-pondwiki export --out chunks.jsonl [--project pond-wiki] [--since 2026-12-01T00:00:00Z]
+pond share init          # write a sample rules file to ~/.pond/share-rules.md
+pond share status        # for each repo: its project, and what exports and what stays local
+pond export --out chunks.jsonl [--project pond-wiki] [--since 2026-12-01T00:00:00Z]
 ```
 
 The rules file lists projects. Each project has `share: yes` or `share: no`, and git remotes (`github.com/me/app`,
@@ -112,11 +112,11 @@ The rules file lists projects. Each project has `share: yes` or `share: no`, and
 A session chunk relates to the repo of its working folder and to the repos of the files that it touched. A memory
 relates to the repo of its folder. Each record names its subjects (repo, session, pull request, ticket), so that you
 can remove all records of one subject later. Session ids go out only as a hash with a salt. The salt is in
-`~/.pondwiki/cloud-salt` and never goes out.
+`~/.pond/cloud-salt` and never goes out.
 
 ## Settings
 
-The menu bar item opens the settings window: General, Sources, File Types and Privacy. pond.wiki reads images, video
+The menu bar item opens the settings window: General, Sources, File Types and Privacy. pond reads images, video
 and audio by content only for the files that you use.
 
 ## Design
