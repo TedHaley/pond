@@ -90,9 +90,9 @@ tool finds earlier decisions on a topic in your other sessions and memory files.
 exchange where you made it. <a href="/docs/memory/">Read about memory</a>.</p>
 
 <h2 id="share">Share by project</h2>
-<p>You put your repos into projects, and you mark each project shared or local. <code>pond export</code> writes
-the session and memory chunks of the shared projects to a file, for a team index. Side projects, and repos in no
-project, stay local. <a href="/docs/share/">Read about sharing</a>.</p>
+<p><code>pond export</code> writes your session and memory chunks to a file, for a team store. Each record goes
+out as private, and you share it in the team store. The repos and folders on your never-upload list stay local.
+<a href="/docs/share/">Read about sharing</a>.</p>
 
 <h2 id="query-stats">Query stats</h2>
 <p>The menu shows the queries of your agents in the last day, week and month. For each window, it shows the tokens
@@ -199,8 +199,8 @@ Install does not change your shell files.</p></div>
     ["<code>pond thoughts</code>, <code>open</code>, <code>recall</code>, <code>watch</code>, <code>name</code>", 'Your work across sessions (see <a href="/docs/thoughts/#cli">Thoughts</a>).'],
     ["<code>pond decisions &lt;topic&gt;</code>", "Earlier decisions about a topic. Options: <code>--limit 8</code>, <code>--since 2w</code>, <code>--project name</code>."],
     ["<code>pond memory restore &lt;id&gt;</code>", 'Writes a forgotten memory file back (see <a href="/docs/memory/#forget">Forget and restore</a>).'],
-    ["<code>pond share init</code>, <code>share status</code>", "Writes a sample share rules file to <code>~/.pond/share-rules.md</code>. Shows for each repo its project, and the sessions and memories that export or stay local."],
-    ["<code>pond export</code>", "Writes the session and memory chunks of shared projects, with their vectors, as JSONL. It sends nothing on the network. Options: <code>--project slug</code>, <code>--since</code> RFC 3339 time, <code>--out FILE</code> (default stdout)."],
+    ["<code>pond share init</code>, <code>share status</code>", "Writes a sample share rules file to <code>~/.pond/share-rules.md</code>. Shows for each repo if it exports, and the sessions and memories that export or stay local."],
+    ["<code>pond export</code>", "Writes your session and memory chunks, with their vectors, as JSONL. It leaves out what is on the never-upload list. It sends nothing on the network. Options: <code>--project slug</code>, <code>--since</code> RFC 3339 time, <code>--out FILE</code> (default stdout)."],
     ["<code>pond serve</code>", "Runs the daemon in this terminal. After install, launchd runs it."],
     ["<code>pond mcp</code>", "MCP over stdio, connected to the daemon. Agents run this command."],
 ])}

@@ -88,26 +88,30 @@ Agents use the same search through MCP.
 
 ## Export
 
-`pond export` writes the session and memory chunks of the projects that you share, with their vectors, as JSONL.
-It only writes a file or stdout. It sends nothing on the network. File contents and file vectors never go into an
-export.
+`pond export` writes your session and memory chunks, with their vectors, as JSONL. It only writes a file or stdout.
+It sends nothing on the network. File contents and file vectors never go into an export.
 
 ```bash
 pond share init          # write a sample rules file to ~/.pond/share-rules.md
-pond share status        # for each repo: its project, and what exports and what stays local
-pond export --out chunks.jsonl [--project pond-wiki] [--since 2026-12-01T00:00:00Z]
+pond share status        # for each repo: what exports and what stays local
+pond export --out chunks.jsonl [--since 2026-12-01T00:00:00Z]
 ```
 
-The rules file lists projects. Each project has `share: yes` or `share: no`, and git remotes (`github.com/me/app`,
-`*` in the owner or the name) or folder globs (`~/scratch/**`). These rules apply:
+The export is private first. A record names no project, so a team store keeps it for you only, until you share it
+there. The rules file lists what never goes out:
 
-- A session or memory that relates to a `share: no` project stays local, also when it relates to a shared project.
-- A repo or folder that is in no project stays local. A session or memory that also relates to such a repo stays
-  local too.
-- A session or memory that relates to two shared projects goes to the first of them in the file.
+- The `## never upload` section lists git remotes (`github.com/me/app`, `*` in the owner or the name) and folder
+  globs (`~/scratch/**`). A session or memory that relates to one of them stays local, also when it relates to
+  other repos.
 - A subject in the `## blocked` section (`- ticket: ABC-123`) stays local.
+
+A `## project: <slug>` section is optional. With `share: yes`, the work on its repos goes out with that project.
+With `share: no`, it never goes out. These rules apply to projects:
+
+- A record goes out with a project only when each of its repos is in a `share: yes` project. If the repos are in
+  two projects, it goes to the first of them in the file.
 - A ticket key is a subject only when it starts with a prefix on the `tickets:` line of its project
-  (`tickets: PW-, POND-`). A project with no `tickets:` line sends no ticket subjects.
+  (`tickets: PW-, POND-`). A record with no project sends no ticket subjects.
 
 A session chunk relates to the repo of its working folder and to the repos of the files that it touched. A memory
 relates to the repo of its folder. Each record names its subjects (repo, session, pull request, ticket), so that you

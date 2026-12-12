@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>pond share rules: export work sessions, keep side projects local</title>
-<meta name="description" content="pond exports the session and memory chunks of the projects that you share, with their vectors, as JSONL. Side projects and repos in no project stay local. File contents never go.">
+<title>pond share rules: export sessions as private, keep side projects local</title>
+<meta name="description" content="pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. The repos on your never-upload list stay local. File contents never go.">
 <link rel="canonical" href="https://pensieve.tools/docs/share/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="pond">
-<meta property="og:title" content="pond share rules: export work sessions, keep side projects local">
-<meta property="og:description" content="pond exports the session and memory chunks of the projects that you share, with their vectors, as JSONL. Side projects and repos in no project stay local. File contents never go.">
+<meta property="og:title" content="pond share rules: export sessions as private, keep side projects local">
+<meta property="og:description" content="pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. The repos on your never-upload list stay local. File contents never go.">
 <meta property="og:url" content="https://pensieve.tools/docs/share/">
 <meta property="og:image" content="https://pensieve.tools/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/docs/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Share by project","description":"pond exports the session and memory chunks of the projects that you share, with their vectors, as JSONL. Side projects and repos in no project stay local. File contents never go.","url":"https://pensieve.tools/docs/share/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Share by project","description":"pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. The repos on your never-upload list stay local. File contents never go.","url":"https://pensieve.tools/docs/share/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,48 +41,51 @@
 <p class="crumb">Docs</p>
 <h1>Share by project</h1>
 <p class="lede">This page tells you how to choose the sessions and memories that pond exports, and what a record holds.</p>
-<p>You can share the agent work of a project with your team, and keep your side projects local. You put repos and
-folders into projects in a rules file. <code>pond export</code> then writes the session and memory chunks of
-the shared projects to a JSONL file. The export reads the index only. It sends nothing on the network.</p>
-<p>An export holds only session and memory chunks. It never holds the contents of a file, or the vectors of your
-code and documents.</p>
+<p><code>pond export</code> writes your session and memory chunks to a JSONL file, for a team store. The export
+is private first: a record names no project, so the team store keeps it for you only. You share it there, with
+a project of your team. A rules file on your Mac lists what never goes out.</p>
+<p>The export reads the index only. It sends nothing on the network. It holds only session and memory chunks. It
+never holds the contents of a file, or the vectors of your code and documents.</p>
 
 <h2 id="rules">The rules file</h2>
-<p><code>pond share init</code> writes a sample to <code>~/.pond/share-rules.md</code>. Each project starts
-with a <code>## project:</code> line:</p>
-<pre><code><span class="c">## project: pond-wiki</span>
-share: yes
-tickets: PW-
-- github.com/me/pond
-- github.com/me/*
-
-<span class="c">## project: side</span>
-share: no
+<p><code>pond share init</code> writes a sample to <code>~/.pond/share-rules.md</code>:</p>
+<pre><code><span class="c">## never upload</span>
 - github.com/me/toy
 - ~/scratch/**
 
 <span class="c">## blocked</span>
 - ticket: PW-42</code></pre>
-<div class="tbl"><table><thead><tr><th>Line</th><th>What it does</th></tr></thead><tbody><tr><td><code>share: yes</code> or <code>share: no</code></td><td>A project with no share line does not share.</td></tr><tr><td><code>- github.com/me/app</code></td><td>A git remote. Use <code>*</code> in the owner or the name.</td></tr><tr><td><code>- ~/scratch/**</code></td><td>A folder glob. <code>*</code> is one part of a path. <code>**</code> is all the folders below.</td></tr><tr><td><code>tickets: PW-, POND-</code></td><td>The prefixes of the ticket keys of the project. A record names a ticket only when its key has one of these prefixes. A project with no tickets line names no tickets.</td></tr><tr><td><code>## blocked</code></td><td>Subjects that never go, one <code>- kind: value</code> on each line. The kinds are <code>repo</code>, <code>session</code>, <code>pr</code> and <code>ticket</code>.</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Line</th><th>What it does</th></tr></thead><tbody><tr><td><code>## never upload</code></td><td>The repos and folders that never go out, one on each line.</td></tr><tr><td><code>- github.com/me/app</code></td><td>A git remote. Use <code>*</code> in the owner or the name.</td></tr><tr><td><code>- ~/scratch/**</code></td><td>A folder glob. <code>*</code> is one part of a path. <code>**</code> is all the folders below.</td></tr><tr><td><code>## blocked</code></td><td>Subjects that never go, one <code>- kind: value</code> on each line. The kinds are <code>repo</code>, <code>session</code>, <code>pr</code> and <code>ticket</code>.</td></tr></tbody></table></div>
 
 <h2 id="what-goes">What goes and what stays local</h2>
 <p>A session chunk is one exchange: one prompt and its reply. It relates to the repo of its working folder and to the
 repos of the files that it touched. A memory relates to the repo of its folder. pond applies these rules in
 this order:</p>
 <ol>
-  <li>A record that relates to a <code>share: no</code> project stays local, also when it relates to a shared project.</li>
-  <li>A record that relates to a repo in no project stays local.</li>
-  <li>A record that relates to no project stays local.</li>
-  <li>A record that relates to two shared projects goes to the first of them in the file.</li>
+  <li>A record that relates to a never-upload entry stays local, also when it relates to other repos.</li>
   <li>A record with a blocked subject stays local.</li>
+  <li>Each other record goes out as private.</li>
 </ol>
-<p>Run <code>pond share status</code> before an export. It shows each repo with its project, and the counts of
-the exchanges and memories that export or stay local.</p>
+<p>Run <code>pond share status</code> before an export. It shows each repo, and the counts of the exchanges and
+memories that export or stay local.</p>
 <pre><code>pond share status
-pond export --out chunks.jsonl --project pond-wiki --since 2026-12-01T00:00:00Z</code></pre>
+pond export --out chunks.jsonl --since 2026-12-01T00:00:00Z</code></pre>
+
+<h2 id="projects">Projects in the rules file</h2>
+<p>A project section is optional. It sends the work on its repos out with a project, so the team store shares
+it at once:</p>
+<pre><code><span class="c">## project: pond-wiki</span>
+share: yes
+tickets: PW-
+- github.com/me/pond
+- github.com/me/*</code></pre>
+<div class="tbl"><table><thead><tr><th>Line</th><th>What it does</th></tr></thead><tbody><tr><td><code>share: yes</code> or <code>share: no</code></td><td>With <code>yes</code>, the records go out with the project. With <code>no</code>, or with no share line, they never go out.</td></tr><tr><td><code>tickets: PW-, POND-</code></td><td>The prefixes of the ticket keys of the project. A record names a ticket only when its key has one of these prefixes. A private record names no tickets.</td></tr></tbody></table></div>
+<p>A record goes out with a project only when each of its repos is in a <code>share: yes</code> project. If the
+repos are in two projects, it goes to the first of them in the file. <code>pond export --project slug</code>
+writes the records of one project only.</p>
 
 <h2 id="record">What a record holds</h2>
-<div class="tbl"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td><code>kind</code></td><td><code>session</code> or <code>memory</code></td></tr><tr><td><code>project</code></td><td>The slug of its project</td></tr><tr><td><code>source_ref</code></td><td>A hash of the local id with a salt. The salt is in <code>~/.pond/cloud-salt</code> and never goes out.</td></tr><tr><td><code>text</code></td><td>The prompt and the reply, or the memory text. Your home folder becomes <code>~</code>. At most 16 KB.</td></tr><tr><td><code>embedding</code></td><td>The 768 numbers of its EmbeddingGemma vector</td></tr><tr><td><code>subjects</code></td><td>The shared repos, the hashed session, and the pull requests and tickets that it names</td></tr><tr><td><code>created_at</code></td><td>The time of the exchange or of the memory</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td><code>kind</code></td><td><code>session</code> or <code>memory</code></td></tr><tr><td><code>project</code></td><td>The slug of its project. <code>null</code> for a private record.</td></tr><tr><td><code>source_ref</code></td><td>A hash of the local id with a salt. The salt is in <code>~/.pond/cloud-salt</code> and never goes out.</td></tr><tr><td><code>text</code></td><td>The prompt and the reply, or the memory text. Your home folder becomes <code>~</code>. At most 16 KB.</td></tr><tr><td><code>embedding</code></td><td>The 768 numbers of its EmbeddingGemma vector</td></tr><tr><td><code>subjects</code></td><td>Its repos, the hashed session, and the pull requests and tickets that it names</td></tr><tr><td><code>created_at</code></td><td>The time of the exchange or of the memory</td></tr></tbody></table></div>
 <p>A record never holds an absolute path, a working folder, a branch name or a raw session id. The subjects let you
 remove every record of one repo, session, pull request or ticket later.</p>
 <nav class="pager" aria-label="Pages"><a class="prev" href="/docs/memory/"><small>Previous</small>Memory</a><a class="next" href="/docs/benchmark/"><small>Next</small>Benchmark</a></nav>

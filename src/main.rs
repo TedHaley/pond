@@ -44,9 +44,10 @@ const USAGE: &str = "usage: pond <command> [options]
                          (`name` takes a number or an id)
     memory restore <id>  write a forgotten memory file back from pond's store [--version N: that version]
     share init           write a sample share rules file (~/.pond/share-rules.md) when there is none
-    share status         for each repo: its project, if it shares, and the sessions and memories that export
-    export               the session and memory chunks of shared projects as JSONL, with their vectors; it sends
-                         nothing [--project slug] [--since RFC3339 time] [--out FILE, default stdout]
+    share status         for each repo: if it exports, and the sessions and memories that export or stay local
+    export               your session and memory chunks as JSONL, with their vectors, but not those on the
+                         never-upload list of the share rules; it sends nothing
+                         [--project slug] [--since RFC3339 time] [--out FILE, default stdout]
     serve               run the daemon in this terminal (launchd runs it after install)
     mcp                  MCP over stdio, bridged to the daemon (agents run this)
 
@@ -238,7 +239,7 @@ fn memory_restore(port: u16, id: &str, version: Option<&str>) -> bool {
     }
 }
 
-/// `pond export`: JSONL of the shared projects to `out` or stdout, and a summary on stderr. It reads index.db
+/// `pond export`: JSONL of the records that the share rules let out, to `out` or stdout, and a summary on stderr. It reads index.db
 /// itself; it does not need the daemon and sends nothing on the network.
 fn export(project: Option<String>, since: Option<&str>, out: Option<&str>) -> bool {
     let since = match since.map(chrono::DateTime::parse_from_rfc3339) {

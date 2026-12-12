@@ -1,21 +1,23 @@
-//! Share rules and the export of shared projects.
+//! Share rules and the export of sessions and memories.
 //!
-//! The user lists projects in `<data>/share-rules.md`. Each project has a slug, `share: yes` or `share: no`, and
-//! entries: git remote patterns (`host/owner/name`, `*` is permitted in a part after the host) or folder globs (they
-//! start with `/` or `~`). A `tickets:` line lists the ticket key prefixes of a project. A `## blocked` section lists
-//! `kind: value` subjects.
+//! The export is private first: a record goes out with no project, and the cloud keeps it private to its author
+//! until the author shares it there. `<data>/share-rules.md` says what never goes out. Its `## never upload`
+//! section has entries: git remote patterns (`host/owner/name`, `*` is permitted in a part after the host) or
+//! folder globs (they start with `/` or `~`). Its `## blocked` section lists `kind: value` subjects. A
+//! `## project: <slug>` section is optional: with `share: yes` its records go out with that project, and with
+//! `share: no` they never go out. A `tickets:` line lists the ticket key prefixes of a project.
 //!
 //! `export` reads index.db and writes one JSON record for each exchange (a prompt and its reply) and each memory
-//! chunk of a shared project. It reads only. It sends nothing on the network. A record relates to the repo of its
-//! working folder and to the repos of the files it touched (exchanges), or to the repo of its memory folder
-//! (memories). The rules for a record:
-//! 1. It relates to a project with `share: no`: it stays local (fail closed).
-//! 2. It relates to no project: it stays local.
-//! 3. Else its project is the first shared project in the file that it relates to.
+//! chunk. It reads only. It sends nothing on the network. A record relates to the repo of its working folder and
+//! to the repos of the files it touched (exchanges), or to the repo of its memory folder (memories). The rules
+//! for a record:
+//! 1. It relates to a never-upload entry, or to a project with `share: no`: it stays local (fail closed).
+//! 2. Each of its repos is in a project with `share: yes`: its project is the first of them in the file.
+//! 3. Else it goes out with no project: it is private.
 //! 4. One of its subjects is in `## blocked`: it stays local.
 //! 5. It has no vector: it stays local, and the summary counts it.
-//! 6. A ticket key is a subject only when it starts with a prefix on the `tickets:` line of its project. A project
-//!    with no `tickets:` line sends no ticket subjects.
+//! 6. A ticket key is a subject only when it starts with a prefix on the `tickets:` line of its project. A record
+//!    with no project, or of a project with no `tickets:` line, sends no ticket subjects.
 //!
 //! A record never holds an absolute path, a working folder, a branch name, a raw session id or the contents of a
 //! file. Ids go out only as `sha256(salt + id)`. The salt is in `<data>/cloud-salt` and never goes out.
@@ -46,39 +48,37 @@ pub const SAMPLE: &str = r###"# pond share rules
 
 <!--
 pond reads this file when you run `pond export` or `pond share status`.
-Only session and memory chunks of shared projects go into an export. File contents never go.
+An export has session and memory chunks. File contents never go.
 
-Each project starts with "## project: <slug>". Then:
-- "share: yes" or "share: no". A project with no share line does not share.
-- "tickets: PW-, POND-": the prefixes of the ticket keys of the project. A record names a ticket only when its
-  key starts with one of these prefixes. A project with no tickets line names no tickets.
-- One entry on each line that starts with "- ". An entry is:
-  - a git remote: host/owner/name, for example github.com/me/app. Use * in the owner or the name.
-  - a folder glob: it starts with / or ~. * is one part of a path, ** is all the folders below.
+Your sessions and memories go out as private: only you can read them in the cloud.
+You share them there, in the web page, and not in this file.
+This file lists what never goes out.
 
-A repo or folder that is in no project stays local.
-A session or memory that relates to a "share: no" project never goes, also when it relates to a shared project.
-A session or memory that relates to two shared projects goes to the first of them in this file.
+The "## never upload" section has one entry on each line that starts with "- ". An entry is:
+- a git remote: host/owner/name, for example github.com/me/app. Use * in the owner or the name.
+- a folder glob: it starts with / or ~. * is one part of a path, ** is all the folders below.
+A session or memory that relates to one of these entries never goes, also when it relates to other repos.
 
 The "## blocked" section lists subjects that never go, one "- kind: value" on each line.
 The kinds are repo, session, pr and ticket. For example:
 - repo: github.com/me/secret
 - ticket: ABC-123
+
+Optional: a "## project: <slug>" section with "share: yes" and entries sends the work on those repos
+directly to that project of the cloud. A "tickets: PW-, POND-" line lists the prefixes of its ticket keys.
+A project with "share: no" works as "## never upload" does.
 -->
 
-## project: pond-wiki
-share: yes
-tickets: PW-
-- github.com/TedHaley/pondwiki
-- github.com/TedHaley/pondwiki-cloud
-
-## project: side
-share: no
-- github.com/TedHaley/cheep
+## never upload
+- github.com/me/side-project
 - ~/Desktop/scratch/**
 
 ## blocked
 "###;
+
+/// The slug of the project that holds the entries of the `## never upload` section. A user project cannot have
+/// this slug, because a slug has no space.
+pub const NEVER: &str = "never upload";
 
 /// One entry of a project.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +177,13 @@ pub fn parse(text: &str, home: &Path) -> Result<Rules, String> {
                 }
                 r.projects.push(Project { slug: slug.to_string(), share: false, entries: Vec::new(), tickets: Vec::new() });
                 share_seen.push(false);
+                section = Section::Project;
+            } else if lower == NEVER || lower == "never" {
+                if r.projects.iter().any(|p| p.slug == NEVER) {
+                    return Err(format!("line {at}: the section \"{NEVER}\" is in the file two times"));
+                }
+                r.projects.push(Project { slug: NEVER.to_string(), share: false, entries: Vec::new(), tickets: Vec::new() });
+                share_seen.push(true);
                 section = Section::Project;
             } else if lower == "blocked" {
                 section = Section::Blocked;
@@ -302,11 +309,11 @@ impl Project {
 pub enum Verdict {
     /// The index of its project in `Rules::projects`.
     Share(usize),
-    /// It relates to this project, which does not share.
+    /// It relates to this project, which does not share: it never goes out.
     Side(usize),
-    /// It relates to a repo, but to no project.
+    /// It relates to a repo that is in no project: it goes out with no project.
     Unlisted,
-    /// It relates to no repo and to no project.
+    /// It relates to no repo and to no project: it goes out with no project.
     NoRepo,
 }
 
@@ -323,7 +330,7 @@ impl Rules {
         if let Some(&i) = hit.iter().find(|&&i| !self.projects[i].share) {
             return Verdict::Side(i);
         }
-        // a repo in no project also keeps the record local: its text can name that repo's work
+        // a repo in no project keeps the record out of the shared projects: its text can name that repo's work
         if rels.iter().any(|r| r.repo.is_some() && self.projects_of(r).is_empty()) {
             return Verdict::Unlisted;
         }
@@ -450,7 +457,8 @@ pub fn refs(text: &str, user: bool, prs: &mut Vec<String>, tickets: &mut Vec<Str
 #[derive(Debug, Clone, PartialEq)]
 pub struct Record {
     pub kind: &'static str,
-    pub project: String,
+    /// None for a private record: the cloud keeps it for its author only.
+    pub project: Option<String>,
     pub source_ref: String,
     pub text: String,
     pub embedding: Vec<f32>,
@@ -496,10 +504,10 @@ pub struct RepoCounts {
 pub struct Tally {
     /// Records that export, by project slug.
     pub shared: BTreeMap<String, Counts>,
-    /// Records of a project that does not share, by project slug.
+    /// Records that stay local, by the slug of their project that does not share (NEVER for the never-upload list).
     pub side: BTreeMap<String, Counts>,
-    pub unlisted: Counts,
-    pub no_repo: Counts,
+    /// Records that export with no project.
+    pub private: Counts,
     /// By repo; NO_REMOTE for records that relate to no repo.
     pub repos: BTreeMap<String, RepoCounts>,
 }
@@ -591,11 +599,15 @@ impl Run<'_> {
         let mut sent = false;
         match verdict {
             Verdict::Side(i) => bump(self.tally.side.entry(rules.projects[i].slug.clone()).or_default()),
-            Verdict::Unlisted => bump(&mut self.tally.unlisted),
-            Verdict::NoRepo => bump(&mut self.tally.no_repo),
-            Verdict::Share(i) => {
-                let slug = rules.projects[i].slug.clone();
-                let c = self.tally.shared.entry(slug.clone()).or_default();
+            Verdict::Share(_) | Verdict::Unlisted | Verdict::NoRepo => {
+                let project = match verdict {
+                    Verdict::Share(i) => Some(&rules.projects[i]),
+                    _ => None,
+                };
+                let c = match project {
+                    Some(p) => self.tally.shared.entry(p.slug.clone()).or_default(),
+                    None => &mut self.tally.private,
+                };
                 let embedding = vector(it.vec.as_deref());
                 if rules.blocked(&all) {
                     c.blocked += 1;
@@ -606,22 +618,26 @@ impl Run<'_> {
                 } else {
                     bump(c);
                     sent = true;
-                    // the cloud gets the names of the repos of shared projects only: a repo, or the repo of a pull
-                    // request, that is in no shared project is not a subject (the block check above saw them all)
-                    let shared = |r: &str| rules.of_repo(r).is_some_and(|(_, share)| share);
-                    let mut subjects: Vec<(String, String)> = repos.iter().filter(|r| shared(r))
-                        .map(|r| ("repo".to_string(), r.clone())).collect();
+                    // Each repo of the record is a subject: the cloud needs it to apply the share rules of the author.
+                    // No repo here is on the never-upload list, because such a record stays local. The repo of a
+                    // pull request is not a repo of the record. A record of a project names a pull request only of
+                    // a repo of a shared project. A private record names it unless its repo never goes out.
+                    let share_of = |r: &str| rules.of_repo(r).map(|(_, share)| share);
+                    let mut subjects: Vec<(String, String)> = repos.iter().map(|r| ("repo".to_string(), r.clone())).collect();
                     // a ticket key is a subject only when it has a prefix of the project: a prompt can name the
                     // tickets of other work
                     subjects.extend(it.extra.iter().filter(|(k, v)| match k.as_str() {
-                        "pr" => v.split_once("/pull/").is_some_and(|(r, _)| shared(r)),
-                        "ticket" => rules.projects[i].has_ticket(v),
+                        "pr" => v.split_once("/pull/").is_some_and(|(r, _)| match project {
+                            Some(_) => share_of(r) == Some(true),
+                            None => share_of(r) != Some(false),
+                        }),
+                        "ticket" => project.is_some_and(|p| p.has_ticket(v)),
                         _ => true,
                     }).cloned());
                     let text = without_home(&it.text, &self.home);
                     (self.out)(Record {
                         kind: it.kind,
-                        project: slug,
+                        project: project.map(|p| p.slug.clone()),
                         source_ref: hashed(self.salt, &it.local_id),
                         text: cap_text(&text, TEXT_CAP).to_string(),
                         embedding: embedding.unwrap_or_default(),
@@ -755,12 +771,12 @@ pub fn summary(t: &Tally) -> String {
     for (slug, c) in &t.shared {
         lines.push(format!("{slug}: exported {} exchanges, {} memories{}", c.exchanges, c.memories, skipped(c)));
     }
+    lines.push(format!("private: exported {} exchanges, {} memories{} (no project; only you read them in the cloud)",
+                       t.private.exchanges, t.private.memories, skipped(&t.private)));
     for (slug, c) in &t.side {
-        lines.push(format!("{slug} (share: no): skipped {} exchanges, {} memories (side project)", c.exchanges, c.memories));
+        let why = if slug == NEVER { "on the never-upload list" } else { "share: no" };
+        lines.push(format!("{slug}: {} exchanges, {} memories stay local ({why})", c.exchanges, c.memories));
     }
-    lines.push(format!("unlisted: skipped {} exchanges, {} memories (repo in no project)", t.unlisted.exchanges, t.unlisted.memories));
-    lines.push(format!("no repo: skipped {} exchanges, {} memories (no git remote and no folder rule)", t.no_repo.exchanges,
-                       t.no_repo.memories));
     lines.join("\n")
 }
 
@@ -772,8 +788,9 @@ pub fn status_table(rules: &Rules, t: &Tally) -> String {
                                "mem out", "mem loc")];
     for (repo, c) in rows {
         let (project, share) = match rules.of_repo(repo) {
-            Some((slug, s)) => (slug.to_string(), if s { "yes" } else { "no" }),
-            None => ("-".to_string(), "unlisted"),
+            Some((slug, true)) => (slug.to_string(), "yes"),
+            Some((slug, false)) => (if slug == NEVER { "-".to_string() } else { slug.to_string() }, "never"),
+            None => ("-".to_string(), "private"),
         };
         out.push(format!("{repo:<48} {project:<14} {share:<9} {:>8} {:>8} {:>8} {:>8}", c.ex_out, c.ex_local, c.mem_out, c.mem_local));
     }
@@ -809,7 +826,7 @@ pub fn init(data: &Path) -> Result<String, String> {
         return Ok(format!("{} exists; pond did not change it", p.display()));
     }
     std::fs::write(&p, SAMPLE).map_err(|e| format!("write {}: {e}", p.display()))?;
-    Ok(format!("wrote {}. Change the projects to yours.", p.display()))
+    Ok(format!("wrote {}. List the repos and folders that must never go out.", p.display()))
 }
 
 fn warn(rules: &Rules) {
@@ -861,16 +878,31 @@ mod tests {
     #[test]
     fn the_sample_parses() {
         let r = parse(SAMPLE, &home()).unwrap();
-        assert_eq!(r.projects.len(), 2);
-        assert_eq!(r.projects[0].slug, "pond-wiki");
-        assert!(r.projects[0].share);
-        assert_eq!(r.projects[0].entries, vec![Entry::Remote("github.com/tedhaley/pondwiki".into()),
-                                               Entry::Remote("github.com/tedhaley/pondwiki-cloud".into())]);
-        assert!(!r.projects[1].share);
-        assert_eq!(r.projects[1].entries[1], Entry::Folder("/Users/me/Desktop/scratch/**".into()));
+        assert_eq!(r.projects.len(), 1);
+        assert_eq!(r.projects[0].slug, NEVER);
+        assert!(!r.projects[0].share);
+        assert_eq!(r.projects[0].entries, vec![Entry::Remote("github.com/me/side-project".into()),
+                                               Entry::Folder("/Users/me/Desktop/scratch/**".into())]);
         // the bullets in the comment are not entries or blocked lines
         assert!(r.blocked.is_empty());
         assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn the_never_upload_section_keeps_records_local() {
+        let r = parse("## Never upload\n- github.com/me/toy\n- ~/scratch/**\n\n## project: work\nshare: yes\n- github.com/me/app\n", &home()).unwrap();
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        assert_eq!(r.verdict(&[rel(Some("github.com/me/toy"), "/w/toy")]), Verdict::Side(0));
+        assert_eq!(r.verdict(&[rel(Some("github.com/me/app"), "/w/app"), rel(None, "/Users/me/scratch/n.md")]), Verdict::Side(0),
+                   "a never-upload folder in the mix: it stays local");
+        assert_eq!(r.verdict(&[rel(Some("github.com/me/app"), "/w/app")]), Verdict::Share(1));
+        assert_eq!(r.verdict(&[rel(Some("github.com/you/other"), "/w/o")]), Verdict::Unlisted);
+        assert_eq!(r.of_repo("github.com/me/toy"), Some((NEVER, false)));
+        assert!(parse("## never upload\n## never\n", &home()).is_err(), "the section two times");
+        // with only the block list, each other record is private
+        let only = parse("## never upload\n- github.com/me/toy\n", &home()).unwrap();
+        assert_eq!(only.verdict(&[rel(Some("github.com/me/app"), "/w/app")]), Verdict::Unlisted);
+        assert_eq!(only.verdict(&[rel(None, "/Users/me")]), Verdict::NoRepo);
     }
 
     #[test]
@@ -934,7 +966,7 @@ mod tests {
         assert_eq!(r.verdict(&[rel(Some("github.com/me/app"), "/w/app"), rel(None, "/Users/me/scratch/n.md")]), Verdict::Side(2));
         assert_eq!(r.verdict(&[rel(Some("github.com/you/other"), "/w/o")]), Verdict::Unlisted);
         assert_eq!(r.verdict(&[rel(Some("github.com/me/app"), "/w/app"), rel(Some("github.com/work/x"), "/w/x/a.rs")]), Verdict::Unlisted,
-                   "a repo in no project in the mix: it stays local");
+                   "a repo in no project in the mix: it does not go to the shared project");
         assert_eq!(r.verdict(&[rel(Some("github.com/me/app"), "/w/app"), rel(None, "/tmp/n.md")]), Verdict::Share(0));
         assert_eq!(r.verdict(&[rel(None, "/Users/me")]), Verdict::NoRepo);
         assert_eq!(r.verdict(&[]), Verdict::NoRepo);
@@ -1028,15 +1060,26 @@ mod tests {
             got.push(r);
             Ok(())
         }))).unwrap().unwrap();
-        // s1#0 and the app memory export; s1#1 has no vector; s2 touched the side project; s3 is blocked; s4 is
-        // unlisted; the home memory has no repo
-        assert_eq!(got.len(), 2, "{got:?}");
+        // s1#0 and the app memory export to the project; s1#1 has no vector; s2 touched the side project; s3 is
+        // blocked; s4 is in no project and the home memory has no repo, so both export as private
+        assert_eq!(got.len(), 4, "{got:?}");
         assert_eq!(t.shared["work"], Counts { exchanges: 1, memories: 1, no_vector: 1, blocked: 1, no_time: 0 });
         assert_eq!(t.side["side"].exchanges, 1);
-        assert_eq!(t.unlisted.exchanges, 1);
-        assert_eq!(t.no_repo.memories, 1);
+        assert_eq!(t.private, Counts { exchanges: 1, memories: 1, ..Default::default() });
         assert_eq!(t.repos["github.com/me/toy"], RepoCounts { ex_local: 1, ..Default::default() });
-        assert_eq!(t.repos[NO_REMOTE].mem_local, 1);
+        assert_eq!(t.repos["github.com/you/other"], RepoCounts { ex_out: 1, ..Default::default() });
+        assert_eq!(t.repos[NO_REMOTE].mem_out, 1);
+
+        let p = got[1].to_json();
+        assert_eq!(p["project"], Value::Null, "a private record names no project");
+        assert_eq!(p["source_ref"], hashed(&salt, "claude:s4#0"));
+        assert_eq!(p["subjects"], json!([
+            {"kind": "repo", "value": "github.com/you/other"},
+            {"kind": "session", "value": hashed(&salt, "claude:s4")},
+        ]));
+        let h = got[2].to_json();
+        assert_eq!((&h["kind"], &h["project"], &h["text"]), (&json!("memory"), &Value::Null, &json!("home: y")));
+        assert_eq!(h["subjects"], json!([]));
 
         let v = got[0].to_json();
         let keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
@@ -1059,8 +1102,9 @@ mod tests {
         }
         assert!(v["text"].as_str().unwrap().starts_with("fix login for APP-7 and ABC-9 in ~/w/app/a.rs\n\nsee "));
 
-        let m = got[1].to_json();
+        let m = got[3].to_json();
         assert_eq!(m["kind"], "memory");
+        assert_eq!(m["project"], "work");
         assert_eq!(m["source_ref"], hashed(&salt, "claude:memory/-w-app/rule#0"));
         assert_eq!(m["text"], "rule: use x");
         assert_eq!(m["subjects"], json!([{"kind": "repo", "value": "github.com/me/app"}]));
@@ -1082,7 +1126,8 @@ mod tests {
         assert_eq!(count(Opts { project: Some("two".into()), since: None }), 0);
         assert_eq!(count(Opts { project: Some("work".into()), since: None }), 2);
         let since = chrono::DateTime::parse_from_rfc3339("2026-12-01T12:00:00Z").unwrap().with_timezone(&chrono::Utc);
-        assert_eq!(count(Opts { project: None, since: Some(since) }), 1, "only the memory is newer");
+        assert_eq!(count(Opts { project: None, since: Some(since) }), 2, "only the two memories are newer");
+        assert_eq!(count(Opts::default()), 4);
     }
 
     #[test]
