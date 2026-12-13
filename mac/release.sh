@@ -5,7 +5,7 @@
 # Needs: main, clean and the same as origin/main; gh logged in to an account that can publish releases here.
 set -eu
 cd "$(dirname "$0")/.."
-REPO=TedHaley/pondwiki
+REPO=TedHaley/pond
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 NOTES="${1:-pond $VERSION}"
 [ "$(git branch --show-current)" = main ] || { echo "release from main: git checkout main && git pull"; exit 1; }

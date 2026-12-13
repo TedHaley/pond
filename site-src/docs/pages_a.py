@@ -152,7 +152,7 @@ page("install", "Install",
 
 <h3 id="dmg">With the disk image</h3>
 <ol>
-  <li>Download <code>Pond.dmg</code> from <a href="https://github.com/TedHaley/pondwiki/releases/latest">GitHub Releases</a>.</li>
+  <li>Download <code>Pond.dmg</code> from <a href="https://github.com/TedHaley/pond/releases/latest">GitHub Releases</a>.</li>
   <li>Open it, and drag Pond.app to Applications.</li>
   <li>Open Pond.app. At the first start, it asks to install. Click <strong>Continue</strong>.</li>
 </ol>

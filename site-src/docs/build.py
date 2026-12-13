@@ -102,7 +102,7 @@ def render(p):
 <header class="top">
   <a class="brand" href="/" aria-label="pond home"><svg aria-hidden="true"><use href="#mark"/></svg>pond <span>Docs</span></a>
   <nav aria-label="Site">
-    <a class="chip gh" href="https://github.com/TedHaley/pondwiki"><svg aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
+    <a class="chip gh" href="https://github.com/TedHaley/pond"><svg aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
     <a class="chip solid" href="/docs/install/">Install</a>
   </nav>
 </header>
@@ -114,13 +114,13 @@ def render(p):
 <p class="lede">{p["lede"]}</p>
 {p["body"].strip()}
 {pager(slug)}
-<p class="edit">Something wrong or missing? <a href="https://github.com/TedHaley/pondwiki/issues/new/choose">Tell us on GitHub</a>.</p>
+<p class="edit">Something wrong or missing? <a href="https://github.com/TedHaley/pond/issues/new/choose">Tell us on GitHub</a>.</p>
 </main>
 </div>
 <footer>
   <div class="in">
     <span>pond · made by <a href="https://tedhaley.ca">Ted Haley</a> · MIT license</span>
-    <nav><a href="/">Home</a><a href="/docs/">Docs</a><a href="https://github.com/TedHaley/pondwiki">GitHub</a><a href="https://github.com/TedHaley/pondwiki/releases">Releases</a><a href="https://github.com/TedHaley/pondwiki/issues/new/choose">Feedback</a></nav>
+    <nav><a href="/">Home</a><a href="/docs/">Docs</a><a href="https://github.com/TedHaley/pond">GitHub</a><a href="https://github.com/TedHaley/pond/releases">Releases</a><a href="https://github.com/TedHaley/pond/issues/new/choose">Feedback</a></nav>
   </div>
 </footer>
 <script>

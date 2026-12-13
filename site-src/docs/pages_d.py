@@ -246,7 +246,7 @@ cookies. The app does not use it.</p>
 """)
 
 FAQ = [
-    ("Is pond free?", "Yes. pond is free and open source under the MIT license. The code is on <a href=\"https://github.com/TedHaley/pondwiki\">GitHub</a>. There is no account and no paid plan."),
+    ("Is pond free?", "Yes. pond is free and open source under the MIT license. The code is on <a href=\"https://github.com/TedHaley/pond\">GitHub</a>. There is no account and no paid plan."),
     ("Which Macs can run pond?", "A Mac with Apple silicon and macOS 14 or later. See <a href=\"/docs/install/#requirements\">Requirements</a>."),
     ("Which agents can use it?", "<code>pond install</code> sets up Claude Code and Codex. Other MCP clients can connect manually over stdio or HTTP. See <a href=\"/docs/agents/\">Agents</a>."),
     ("Does anything leave my Mac?", "Your files, code and sessions do not leave because of pond. pond downloads the app and the model, and makes no other network calls. If your agent is a cloud agent, what it reads goes to its provider. See <a href=\"/docs/privacy/\">Privacy and data</a>."),
@@ -260,7 +260,7 @@ FAQ = [
     ("How do I see what pond indexes?", "Run <code>pond status</code>. It shows the number of repos, code chunks, files and sessions, and what pond indexes now. The menu bar item shows a short status."),
     ("Can I limit an agent to one repo?", "By default, the scope of an agent is the repo that it started in. See <a href=\"/docs/agents/#scope\">Scopes</a>."),
     ("How do I uninstall it?", "Run <code>pond uninstall</code>, or <code>pond uninstall --purge</code> to also remove the index. See <a href=\"/docs/install/#uninstall\">Uninstall</a>."),
-    ("How do I report a bug?", "Open an issue on <a href=\"https://github.com/TedHaley/pondwiki/issues/new/choose\">GitHub</a>."),
+    ("How do I report a bug?", "Open an issue on <a href=\"https://github.com/TedHaley/pond/issues/new/choose\">GitHub</a>."),
 ]
 
 page("faq", "FAQ",

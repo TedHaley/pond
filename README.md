@@ -1,8 +1,8 @@
 # pond
 
-<!-- mcp-name: io.github.TedHaley/pondwiki -->
+<!-- mcp-name: io.github.TedHaley/pond -->
 
-[![Release](https://img.shields.io/github/v/release/TedHaley/pondwiki)](https://github.com/TedHaley/pondwiki/releases/latest)
+[![Release](https://img.shields.io/github/v/release/TedHaley/pond)](https://github.com/TedHaley/pond/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pensieve.tools)
 

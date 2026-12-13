@@ -7,7 +7,7 @@
 # POND_NO_START=1 does not open the app. The PENSIEVE_* names of these settings still work.
 set -eu
 
-REPO_URL="https://github.com/TedHaley/pondwiki"
+REPO_URL="https://github.com/TedHaley/pond"
 REF="${POND_REF:-${PENSIEVE_REF:-}}"
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 

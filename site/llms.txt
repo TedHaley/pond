@@ -14,7 +14,7 @@ curl -fsSL https://pensieve.tools/install.sh | sh
 
 The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pond install`. `pond install` adds the `pond` command link, a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pond status` shows the progress of the first index. `pond uninstall --purge` removes all of it and the index.
 
-To install from the disk image, download the app from https://github.com/TedHaley/pondwiki/releases/latest. Then click "Install for Claude Code and Codex…" in Settings → General of the menu bar item.
+To install from the disk image, download the app from https://github.com/TedHaley/pond/releases/latest. Then click "Install for Claude Code and Codex…" in Settings → General of the menu bar item.
 
 Other MCP clients can run `pond mcp`, which serves the same tools over stdio.
 
@@ -67,7 +67,7 @@ An artifact is one static HTML page with versions. pond keeps it in `~/.pond/art
 
 ## Measured
 
-One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 used 5.2 CPU seconds against 64.1 for 0.21, and about 1/7 of the Energy Impact. When idle, 0.22 used almost no Energy Impact (0.02 against 9.4). These are not verified energy numbers: CPU seconds do not include GPU time. There is no benchmark of agent tokens and time for 0.22 yet. Method: https://github.com/TedHaley/pondwiki/blob/main/BASELINE.md
+One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 used 5.2 CPU seconds against 64.1 for 0.21, and about 1/7 of the Energy Impact. When idle, 0.22 used almost no Energy Impact (0.02 against 9.4). These are not verified energy numbers: CPU seconds do not include GPU time. There is no benchmark of agent tokens and time for 0.22 yet. Method: https://github.com/TedHaley/pond/blob/main/BASELINE.md
 
 ## Docs
 
@@ -85,7 +85,7 @@ One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 
 ## Links
 
 - [Website](https://pensieve.tools/)
-- [README](https://github.com/TedHaley/pondwiki/blob/main/README.md)
-- [Source code](https://github.com/TedHaley/pondwiki)
-- [Releases](https://github.com/TedHaley/pondwiki/releases)
-- [Feedback](https://github.com/TedHaley/pondwiki/issues/new/choose): report a bug or suggest an idea
+- [README](https://github.com/TedHaley/pond/blob/main/README.md)
+- [Source code](https://github.com/TedHaley/pond)
+- [Releases](https://github.com/TedHaley/pond/releases)
+- [Feedback](https://github.com/TedHaley/pond/issues/new/choose): report a bug or suggest an idea
