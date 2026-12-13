@@ -36,7 +36,7 @@
   </nav>
 </header>
 <div class="layout">
-<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Share by project</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/" aria-current="page">Privacy and data</a></li></ul></nav></details>
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/" aria-current="page">Privacy and data</a></li></ul></nav></details>
 <main>
 <p class="crumb">Docs</p>
 <h1>Privacy and data</h1>
@@ -51,7 +51,7 @@
 </ul>
 
 <h2 id="where">Where pond keeps data</h2>
-<div class="tbl"><table><thead><tr><th>Path</th><th>What it holds</th></tr></thead><tbody><tr><td><code>~/.pond</code></td><td>The index, the settings (<code>settings.json</code>), the program, the log of MCP calls, the versions of your memory files, the memory trash, and the backups of the files that install changed. <code>pond uninstall --purge</code> removes it.</td></tr><tr><td><code>~/.cache/huggingface/hub</code></td><td>The model files.</td></tr><tr><td><code>~/.claude/projects/*/memory</code></td><td>The memory files that <code>remember</code> writes (see <a href="/docs/memory/">Memory</a>).</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Path</th><th>What it holds</th></tr></thead><tbody><tr><td><code>~/.pond</code></td><td>The index, the settings (<code>settings.json</code>), the program, the log of MCP calls, the versions of your memory files, the memory trash, your artifacts (<code>artifacts</code>), and the backups of the files that install changed. <code>pond uninstall --purge</code> removes it.</td></tr><tr><td><code>~/.cache/huggingface/hub</code></td><td>The model files.</td></tr><tr><td><code>~/.claude/projects/*/memory</code></td><td>The memory files that <code>remember</code> writes (see <a href="/docs/memory/">Memory</a>).</td></tr></tbody></table></div>
 <p>pond logs each MCP call: the tool, its arguments, the time and the size of the answer. The query stats come
 from this log. For the prompt hook, the log keeps the length of the prompt, not its text.</p>
 <p>Install also changes the files of Claude Code and Codex. See
@@ -62,8 +62,10 @@ from this log. For the prompt hook, the log keeps the length of the prompt, not 
 <p>If <code>HF_TOKEN</code> is set, or a Hugging Face token file exists, the model download sends that token.
 pond makes no other network calls. It does not look for updates, and it does not call GitHub or your git
 remotes.</p>
-<p><code>pond export</code> writes your sessions and memories to a file on your Mac, without those on your
-never-upload list. It sends nothing. See <a href="/docs/share/">Share by project</a>.</p>
+<p><code>pond export</code> writes all your sessions, memories and artifacts to a file on your Mac. The file holds
+everything, with absolute paths and session ids. pond sends nothing. <code>pond cloud</code> only runs the
+separate <code>pond-cloud</code> add-on, when you installed it. See
+<a href="/docs/share/">Export and artifacts</a>.</p>
 
 <h2 id="agents">Your agent</h2>
 <p>pond is a tool that your agent calls. If you use a cloud agent, such as Claude Code or Codex, what the agent

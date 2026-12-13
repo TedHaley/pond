@@ -120,76 +120,76 @@ embeds on the GPU, and CPU seconds do not include GPU time. These are thus not v
 </ul>
 """)
 
-SHARE_SAMPLE = "\n".join([
-    "## never upload", "- github.com/me/toy", "- ~/scratch/**", "",
-    "## blocked", "- ticket: PW-42",
-])
+EXPORT_HEADER = '{"type":"header","pond_export":1,"app":"0.22.0","home":"/Users/me","since":null}'
 
-SHARE_PROJECT = "\n".join([
-    "## project: pond-wiki", "share: yes", "tickets: PW-", "- github.com/me/pond", "- github.com/me/*",
-])
-
-page("share", "Share by project",
-     "pond share rules: export sessions as private, keep side projects local",
-     "pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. "
-     "The repos on your never-upload list stay local. File contents never go.",
-     "Share by project",
-     "This page tells you how to choose the sessions and memories that pond exports, and what a record holds.",
+page("share", "Export and artifacts",
+     "pond export and artifacts: all your records in one local file",
+     "pond export writes all your sessions, memories and artifacts as JSONL to a file on your Mac. The file holds "
+     "everything, and pond sends nothing. Artifacts are HTML pages that pond keeps and serves on your Mac.",
+     "Export and artifacts",
+     "This page tells you what an artifact is, what <code>pond export</code> writes, and what stays on your Mac.",
      f"""
-<p><code>pond export</code> writes your session and memory chunks to a JSONL file, for a team store. The export
-is private first: a record names no project, so the team store keeps it for you only. You share it there, with
-a project of your team. A rules file on your Mac lists what never goes out.</p>
-<p>The export reads the index only. It sends nothing on the network. It holds only session and memory chunks. It
-never holds the contents of a file, or the vectors of your code and documents.</p>
+<p>pond makes and keeps everything on your Mac: your sessions, your memories and your artifacts.
+<code>pond export</code> is the one way to read all of it as a file. pond itself sends nothing on the network.</p>
+<div class="note"><p>The export holds everything. It has no filter. Each line holds the full text, absolute paths
+and the ids of your sessions. The file stays on your Mac. You, or a sync client that you install, decide what to
+send.</p></div>
 
-<h2 id="rules">The rules file</h2>
-<p><code>pond share init</code> writes a sample to <code>~/.pond/share-rules.md</code>:</p>
-{pre(SHARE_SAMPLE)}
-{table(["Line", "What it does"], [
-    ["<code>## never upload</code>", "The repos and folders that never go out, one on each line."],
-    ["<code>- github.com/me/app</code>", "A git remote. Use <code>*</code> in the owner or the name."],
-    ["<code>- ~/scratch/**</code>", "A folder glob. <code>*</code> is one part of a path. <code>**</code> is all the folders below."],
-    ["<code>## blocked</code>", "Subjects that never go, one <code>- kind: value</code> on each line. The kinds are <code>repo</code>, <code>session</code>, <code>pr</code> and <code>ticket</code>."],
+<h2 id="artifacts">Artifacts</h2>
+<p>An artifact is one static HTML page with versions. An agent publishes it with the
+<code>publish_artifact</code> tool, and you publish a file with <code>pond publish</code>. Versions start at 1 and
+never change. A new version needs the number of the live version, so that one writer cannot replace the work of
+another.</p>
+{pre('''pond publish report.html --title "Latency report"
+pond artifacts
+pond publish report.html --id 3f0c2d0e-8a53-4b7e-9c1a-2f4d6b8a0c1e''')}
+{table(["Item", "Value"], [
+    ["Where", "<code>~/.pond/artifacts/&lt;id&gt;/</code>: <code>meta.json</code> and one <code>v&lt;n&gt;.html</code> for each version. Only you can read the files."],
+    ["Id", "A UUID that pond makes."],
+    ["Limits", "A title of 1 to 200 characters. An HTML page of at most 2 MiB."],
+    ["URL", "<code>http://127.0.0.1:8790/a/&lt;id&gt;</code> is the live version. Add <code>?v=2</code> for version 2."],
+])}
+<p>The daemon serves the page to this Mac only. It sends the page in a sandbox: the scripts of the page run, but
+they cannot call the daemon. See the <a href="/docs/mcp-tools/#artifacts">artifact tools</a>.</p>
+
+<h2 id="export">The export</h2>
+{pre('''pond export --out pond.jsonl
+pond export --since 2026-12-01T00:00:00Z --out pond.jsonl''')}
+<p>The export reads the index and the artifact store. It does not need the daemon. With no <code>--out</code>, it
+writes to stdout. Only you can read a file that it writes. It prints the number of lines of each type.</p>
+<p><code>--since</code> leaves out the sessions and memories with a time before it, and the artifacts that did
+not change after it. A record with no time always goes out.</p>
+<p>The export does not hold the contents of your files, or the vectors of your code and documents.</p>
+
+<h2 id="record">The format, version 1</h2>
+<p>Each line is one JSON object. The first line is the header:</p>
+{pre(EXPORT_HEADER)}
+<p>One line follows for each exchange of a session (<code>"type":"session"</code>), for each chunk of a memory
+(<code>"type":"memory"</code>) and for each artifact (<code>"type":"artifact"</code>). An exchange is one prompt
+and its reply.</p>
+{table(["Field of a session or memory line", "Value"], [
+    ["<code>id</code>", "The session id and the number of the exchange (<code>&lt;session&gt;#&lt;k&gt;</code>), or the memory id and the number of the chunk."],
+    ["<code>session</code>", "The session id. <code>null</code> for a memory."],
+    ["<code>text</code>", "The prompt, an empty line and the reply, or the text of the memory chunk. The text is complete."],
+    ["<code>embedding</code>", "The 768 numbers of its EmbeddingGemma vector, or <code>null</code>."],
+    ["<code>created_at</code>", "The time of the exchange or of the memory (RFC 3339, UTC), or <code>null</code>."],
+    ["<code>rels</code>", "A list of <code>{{\"repo\", \"path\"}}</code>: the working folder and each file that the exchange touched. <code>repo</code> is the git remote (<code>github.com/me/app</code>) or <code>null</code>. <code>path</code> is absolute."],
+    ["<code>prs</code>", "The pull requests that the text names (<code>github.com/me/app/pull/12</code>), at most 20."],
+    ["<code>tickets</code>", "The ticket keys that the text names (<code>ABC-1</code>), at most 20."],
+])}
+{table(["Field of an artifact line", "Value"], [
+    ["<code>id</code>, <code>title</code>", "The id and the title of the artifact."],
+    ["<code>version</code>, <code>html</code>", "The live version and its HTML."],
+    ["<code>created_at</code>, <code>updated_at</code>", "The times of version 1 and of the live version."],
+    ["<code>session</code>", "The session of the agent that published it, or <code>null</code>."],
+    ["<code>rels</code>", "The working folder of the publisher, as for a session. An empty list when pond does not know the folder."],
 ])}
 
-<h2 id="what-goes">What goes and what stays local</h2>
-<p>A session chunk is one exchange: one prompt and its reply. It relates to the repo of its working folder and to the
-repos of the files that it touched. A memory relates to the repo of its folder. pond applies these rules in
-this order:</p>
-<ol>
-  <li>A record that relates to a never-upload entry stays local, also when it relates to other repos.</li>
-  <li>A record with a blocked subject stays local.</li>
-  <li>Each other record goes out as private.</li>
-</ol>
-<p>Run <code>pond share status</code> before an export. It shows each repo, and the counts of the exchanges and
-memories that export or stay local.</p>
-{pre('''pond share status
-pond export --out chunks.jsonl --since 2026-12-01T00:00:00Z''')}
-
-<h2 id="projects">Projects in the rules file</h2>
-<p>A project section is optional. It sends the work on its repos out with a project, so the team store shares
-it at once:</p>
-{pre(SHARE_PROJECT)}
-{table(["Line", "What it does"], [
-    ["<code>share: yes</code> or <code>share: no</code>", "With <code>yes</code>, the records go out with the project. With <code>no</code>, or with no share line, they never go out."],
-    ["<code>tickets: PW-, POND-</code>", "The prefixes of the ticket keys of the project. A record names a ticket only when its key has one of these prefixes. A private record names no tickets."],
-])}
-<p>A record goes out with a project only when each of its repos is in a <code>share: yes</code> project. If the
-repos are in two projects, it goes to the first of them in the file. <code>pond export --project slug</code>
-writes the records of one project only.</p>
-
-<h2 id="record">What a record holds</h2>
-{table(["Field", "Value"], [
-    ["<code>kind</code>", "<code>session</code> or <code>memory</code>"],
-    ["<code>project</code>", "The slug of its project. <code>null</code> for a private record."],
-    ["<code>source_ref</code>", "A hash of the local id with a salt. The salt is in <code>~/.pond/cloud-salt</code> and never goes out."],
-    ["<code>text</code>", "The prompt and the reply, or the memory text. Your home folder becomes <code>~</code>. At most 16 KB."],
-    ["<code>embedding</code>", "The 768 numbers of its EmbeddingGemma vector"],
-    ["<code>subjects</code>", "Its repos, the hashed session, and the pull requests and tickets that it names"],
-    ["<code>created_at</code>", "The time of the exchange or of the memory"],
-])}
-<p>A record never holds an absolute path, a working folder, a branch name or a raw session id. The subjects let you
-remove every record of one repo, session, pull request or ticket later.</p>
+<h2 id="cloud">The cloud add-on</h2>
+<p><code>pond cloud &lt;args...&gt;</code> runs a separate program, <code>pond-cloud</code>, with the same
+arguments. pond looks for it in <code>POND_CLOUD_BIN</code>, then on your <code>PATH</code>. The add-on is not
+part of pond. It reads the export and decides what to send. Without the add-on, <code>pond cloud</code> prints a
+message and sends nothing.</p>
 """)
 
 page("privacy", "Privacy and data",
@@ -210,7 +210,7 @@ page("privacy", "Privacy and data",
 
 <h2 id="where">Where pond keeps data</h2>
 {table(["Path", "What it holds"], [
-    ["<code>~/.pond</code>", "The index, the settings (<code>settings.json</code>), the program, the log of MCP calls, the versions of your memory files, the memory trash, and the backups of the files that install changed. <code>pond uninstall --purge</code> removes it."],
+    ["<code>~/.pond</code>", "The index, the settings (<code>settings.json</code>), the program, the log of MCP calls, the versions of your memory files, the memory trash, your artifacts (<code>artifacts</code>), and the backups of the files that install changed. <code>pond uninstall --purge</code> removes it."],
     ["<code>~/.cache/huggingface/hub</code>", "The model files."],
     ["<code>~/.claude/projects/*/memory</code>", 'The memory files that <code>remember</code> writes (see <a href="/docs/memory/">Memory</a>).'],
 ])}
@@ -228,8 +228,10 @@ from this log. For the prompt hook, the log keeps the length of the prompt, not 
 <p>If <code>HF_TOKEN</code> is set, or a Hugging Face token file exists, the model download sends that token.
 pond makes no other network calls. It does not look for updates, and it does not call GitHub or your git
 remotes.</p>
-<p><code>pond export</code> writes your sessions and memories to a file on your Mac, without those on your
-never-upload list. It sends nothing. See <a href="/docs/share/">Share by project</a>.</p>
+<p><code>pond export</code> writes all your sessions, memories and artifacts to a file on your Mac. The file holds
+everything, with absolute paths and session ids. pond sends nothing. <code>pond cloud</code> only runs the
+separate <code>pond-cloud</code> add-on, when you installed it. See
+<a href="/docs/share/">Export and artifacts</a>.</p>
 
 <h2 id="agents">Your agent</h2>
 <p>pond is a tool that your agent calls. If you use a cloud agent, such as Claude Code or Codex, what the agent
@@ -248,7 +250,7 @@ FAQ = [
     ("Which Macs can run pond?", "A Mac with Apple silicon and macOS 14 or later. See <a href=\"/docs/install/#requirements\">Requirements</a>."),
     ("Which agents can use it?", "<code>pond install</code> sets up Claude Code and Codex. Other MCP clients can connect manually over stdio or HTTP. See <a href=\"/docs/agents/\">Agents</a>."),
     ("Does anything leave my Mac?", "Your files, code and sessions do not leave because of pond. pond downloads the app and the model, and makes no other network calls. If your agent is a cloud agent, what it reads goes to its provider. See <a href=\"/docs/privacy/\">Privacy and data</a>."),
-    ("Can I share my sessions with my team and keep side projects private?", "Yes. List your side projects in the <code>## never upload</code> section of <code>~/.pond/share-rules.md</code>. <code>pond export</code> writes your other sessions and memories to a file as private records, and you share them in the team store. See <a href=\"/docs/share/\">Share by project</a>."),
+    ("Can I get my sessions and memories out of pond?", "Yes. <code>pond export</code> writes all your sessions, memories and artifacts to a JSONL file on your Mac. The file holds everything, with absolute paths and session ids, and pond sends nothing. You, or a sync client that you install, decide what to send. See <a href=\"/docs/share/\">Export and artifacts</a>."),
     ("Do I need an AI model or an API key?", "No. pond has one local model, EmbeddingGemma 2, for the search. It downloads the model at the first start. It has no text model."),
     ("Why does my terminal not find the pond command?", "Install links the command into <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code> or <code>~/.local/bin</code>, and it prints the folder. If the folder is <code>~/.local/bin</code> and it is not on your <code>PATH</code>, add <code>export PATH=\"$HOME/.local/bin:$PATH\"</code> to <code>~/.zshrc</code>. You can also type the full path <code>~/.pond/bin/pond</code>."),
     ("How do I make my agent use pond and not grep?", "<code>pond install</code> adds the MCP server and the <code>pond-search</code> skill. The MCP server also tells the agent to search before grep. Agents still use grep to list every use of a name that they already know."),

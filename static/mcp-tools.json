@@ -281,5 +281,57 @@
    "title": "record_stateArguments",
    "type": "object"
   }
+ },
+ {
+  "name": "publish_artifact",
+  "description": "Publish one static HTML page as an artifact on this Mac, and get its local URL for the user. Use it when a page\nis clearer than text: a report, a chart, a diagram or a small tool. The page is one self-contained HTML document of\nat most 2 MiB. With no id, pond makes a new artifact with version 1. With an id, pond adds a version: pass the live\nversion that you read as base_version. If base_version is not the live version, the error names the live version;\nread it and publish again. Versions never change. The artifact stays on this Mac. Returns {id, version, url}.",
+  "inputSchema": {
+   "properties": {
+    "title": {"title": "Title", "type": "string", "maxLength": 200, "description": "1 to 200 characters; with an id, an empty title keeps the title"},
+    "html": {"title": "Html", "type": "string", "description": "the full HTML document"},
+    "id": {"title": "Id", "type": "string", "description": "the id of an artifact, to add a version to it"},
+    "base_version": {"title": "Base Version", "type": "integer", "minimum": 1, "description": "the live version that you read; necessary with id"},
+    "session": {"title": "Session", "type": "string", "description": "your Claude session id, when you know it"}
+   },
+   "required": ["html"],
+   "title": "publish_artifactArguments",
+   "type": "object"
+  }
+ },
+ {
+  "name": "artifacts",
+  "description": "The user's artifacts (HTML pages that agents published on this Mac), newest first. Each row has the id, the\ntitle, the live version, the time of the last change and the local URL. query keeps the titles that contain it;\ncase does not count.",
+  "inputSchema": {
+   "properties": {
+    "query": {"title": "Query", "type": "string", "description": "text in the title"}
+   },
+   "title": "artifactsArguments",
+   "type": "object"
+  }
+ },
+ {
+  "name": "read_artifact",
+  "description": "One artifact: its meta (title, live version, times, session, folder) and the HTML of one version. With no\nversion, you get the live version. Read an artifact before you publish a new version of it, and pass its live\nversion as base_version.",
+  "inputSchema": {
+   "properties": {
+    "id": {"title": "Id", "type": "string", "description": "the id of the artifact"},
+    "version": {"title": "Version", "type": "integer", "minimum": 1, "description": "default: the live version"}
+   },
+   "required": ["id"],
+   "title": "read_artifactArguments",
+   "type": "object"
+  }
+ },
+ {
+  "name": "delete_artifact",
+  "description": "Delete one artifact and all its versions from this Mac. This cannot be undone. Call it only when the user asks\nfor it.",
+  "inputSchema": {
+   "properties": {
+    "id": {"title": "Id", "type": "string", "description": "the id of the artifact"}
+   },
+   "required": ["id"],
+   "title": "delete_artifactArguments",
+   "type": "object"
+  }
  }
 ]

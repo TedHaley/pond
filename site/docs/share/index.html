@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>pond share rules: export sessions as private, keep side projects local</title>
-<meta name="description" content="pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. The repos on your never-upload list stay local. File contents never go.">
+<title>pond export and artifacts: all your records in one local file</title>
+<meta name="description" content="pond export writes all your sessions, memories and artifacts as JSONL to a file on your Mac. The file holds everything, and pond sends nothing. Artifacts are HTML pages that pond keeps and serves on your Mac.">
 <link rel="canonical" href="https://pensieve.tools/docs/share/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="pond">
-<meta property="og:title" content="pond share rules: export sessions as private, keep side projects local">
-<meta property="og:description" content="pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. The repos on your never-upload list stay local. File contents never go.">
+<meta property="og:title" content="pond export and artifacts: all your records in one local file">
+<meta property="og:description" content="pond export writes all your sessions, memories and artifacts as JSONL to a file on your Mac. The file holds everything, and pond sends nothing. Artifacts are HTML pages that pond keeps and serves on your Mac.">
 <meta property="og:url" content="https://pensieve.tools/docs/share/">
 <meta property="og:image" content="https://pensieve.tools/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/docs/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Share by project","description":"pond exports your session and memory chunks, with their vectors, as JSONL. Each record goes out as private. The repos on your never-upload list stay local. File contents never go.","url":"https://pensieve.tools/docs/share/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Export and artifacts","description":"pond export writes all your sessions, memories and artifacts as JSONL to a file on your Mac. The file holds everything, and pond sends nothing. Artifacts are HTML pages that pond keeps and serves on your Mac.","url":"https://pensieve.tools/docs/share/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,58 +36,52 @@
   </nav>
 </header>
 <div class="layout">
-<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/" aria-current="page">Share by project</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/" aria-current="page">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
 <main>
 <p class="crumb">Docs</p>
-<h1>Share by project</h1>
-<p class="lede">This page tells you how to choose the sessions and memories that pond exports, and what a record holds.</p>
-<p><code>pond export</code> writes your session and memory chunks to a JSONL file, for a team store. The export
-is private first: a record names no project, so the team store keeps it for you only. You share it there, with
-a project of your team. A rules file on your Mac lists what never goes out.</p>
-<p>The export reads the index only. It sends nothing on the network. It holds only session and memory chunks. It
-never holds the contents of a file, or the vectors of your code and documents.</p>
+<h1>Export and artifacts</h1>
+<p class="lede">This page tells you what an artifact is, what <code>pond export</code> writes, and what stays on your Mac.</p>
+<p>pond makes and keeps everything on your Mac: your sessions, your memories and your artifacts.
+<code>pond export</code> is the one way to read all of it as a file. pond itself sends nothing on the network.</p>
+<div class="note"><p>The export holds everything. It has no filter. Each line holds the full text, absolute paths
+and the ids of your sessions. The file stays on your Mac. You, or a sync client that you install, decide what to
+send.</p></div>
 
-<h2 id="rules">The rules file</h2>
-<p><code>pond share init</code> writes a sample to <code>~/.pond/share-rules.md</code>:</p>
-<pre><code><span class="c">## never upload</span>
-- github.com/me/toy
-- ~/scratch/**
+<h2 id="artifacts">Artifacts</h2>
+<p>An artifact is one static HTML page with versions. An agent publishes it with the
+<code>publish_artifact</code> tool, and you publish a file with <code>pond publish</code>. Versions start at 1 and
+never change. A new version needs the number of the live version, so that one writer cannot replace the work of
+another.</p>
+<pre><code>pond publish report.html --title &quot;Latency report&quot;
+pond artifacts
+pond publish report.html --id 3f0c2d0e-8a53-4b7e-9c1a-2f4d6b8a0c1e</code></pre>
+<div class="tbl"><table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody><tr><td>Where</td><td><code>~/.pond/artifacts/&lt;id&gt;/</code>: <code>meta.json</code> and one <code>v&lt;n&gt;.html</code> for each version. Only you can read the files.</td></tr><tr><td>Id</td><td>A UUID that pond makes.</td></tr><tr><td>Limits</td><td>A title of 1 to 200 characters. An HTML page of at most 2 MiB.</td></tr><tr><td>URL</td><td><code>http://127.0.0.1:8790/a/&lt;id&gt;</code> is the live version. Add <code>?v=2</code> for version 2.</td></tr></tbody></table></div>
+<p>The daemon serves the page to this Mac only. It sends the page in a sandbox: the scripts of the page run, but
+they cannot call the daemon. See the <a href="/docs/mcp-tools/#artifacts">artifact tools</a>.</p>
 
-<span class="c">## blocked</span>
-- ticket: PW-42</code></pre>
-<div class="tbl"><table><thead><tr><th>Line</th><th>What it does</th></tr></thead><tbody><tr><td><code>## never upload</code></td><td>The repos and folders that never go out, one on each line.</td></tr><tr><td><code>- github.com/me/app</code></td><td>A git remote. Use <code>*</code> in the owner or the name.</td></tr><tr><td><code>- ~/scratch/**</code></td><td>A folder glob. <code>*</code> is one part of a path. <code>**</code> is all the folders below.</td></tr><tr><td><code>## blocked</code></td><td>Subjects that never go, one <code>- kind: value</code> on each line. The kinds are <code>repo</code>, <code>session</code>, <code>pr</code> and <code>ticket</code>.</td></tr></tbody></table></div>
+<h2 id="export">The export</h2>
+<pre><code>pond export --out pond.jsonl
+pond export --since 2026-12-01T00:00:00Z --out pond.jsonl</code></pre>
+<p>The export reads the index and the artifact store. It does not need the daemon. With no <code>--out</code>, it
+writes to stdout. Only you can read a file that it writes. It prints the number of lines of each type.</p>
+<p><code>--since</code> leaves out the sessions and memories with a time before it, and the artifacts that did
+not change after it. A record with no time always goes out.</p>
+<p>The export does not hold the contents of your files, or the vectors of your code and documents.</p>
 
-<h2 id="what-goes">What goes and what stays local</h2>
-<p>A session chunk is one exchange: one prompt and its reply. It relates to the repo of its working folder and to the
-repos of the files that it touched. A memory relates to the repo of its folder. pond applies these rules in
-this order:</p>
-<ol>
-  <li>A record that relates to a never-upload entry stays local, also when it relates to other repos.</li>
-  <li>A record with a blocked subject stays local.</li>
-  <li>Each other record goes out as private.</li>
-</ol>
-<p>Run <code>pond share status</code> before an export. It shows each repo, and the counts of the exchanges and
-memories that export or stay local.</p>
-<pre><code>pond share status
-pond export --out chunks.jsonl --since 2026-12-01T00:00:00Z</code></pre>
+<h2 id="record">The format, version 1</h2>
+<p>Each line is one JSON object. The first line is the header:</p>
+<pre><code>{&quot;type&quot;:&quot;header&quot;,&quot;pond_export&quot;:1,&quot;app&quot;:&quot;0.22.0&quot;,&quot;home&quot;:&quot;/Users/me&quot;,&quot;since&quot;:null}</code></pre>
+<p>One line follows for each exchange of a session (<code>"type":"session"</code>), for each chunk of a memory
+(<code>"type":"memory"</code>) and for each artifact (<code>"type":"artifact"</code>). An exchange is one prompt
+and its reply.</p>
+<div class="tbl"><table><thead><tr><th>Field of a session or memory line</th><th>Value</th></tr></thead><tbody><tr><td><code>id</code></td><td>The session id and the number of the exchange (<code>&lt;session&gt;#&lt;k&gt;</code>), or the memory id and the number of the chunk.</td></tr><tr><td><code>session</code></td><td>The session id. <code>null</code> for a memory.</td></tr><tr><td><code>text</code></td><td>The prompt, an empty line and the reply, or the text of the memory chunk. The text is complete.</td></tr><tr><td><code>embedding</code></td><td>The 768 numbers of its EmbeddingGemma vector, or <code>null</code>.</td></tr><tr><td><code>created_at</code></td><td>The time of the exchange or of the memory (RFC 3339, UTC), or <code>null</code>.</td></tr><tr><td><code>rels</code></td><td>A list of <code>{{"repo", "path"}}</code>: the working folder and each file that the exchange touched. <code>repo</code> is the git remote (<code>github.com/me/app</code>) or <code>null</code>. <code>path</code> is absolute.</td></tr><tr><td><code>prs</code></td><td>The pull requests that the text names (<code>github.com/me/app/pull/12</code>), at most 20.</td></tr><tr><td><code>tickets</code></td><td>The ticket keys that the text names (<code>ABC-1</code>), at most 20.</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Field of an artifact line</th><th>Value</th></tr></thead><tbody><tr><td><code>id</code>, <code>title</code></td><td>The id and the title of the artifact.</td></tr><tr><td><code>version</code>, <code>html</code></td><td>The live version and its HTML.</td></tr><tr><td><code>created_at</code>, <code>updated_at</code></td><td>The times of version 1 and of the live version.</td></tr><tr><td><code>session</code></td><td>The session of the agent that published it, or <code>null</code>.</td></tr><tr><td><code>rels</code></td><td>The working folder of the publisher, as for a session. An empty list when pond does not know the folder.</td></tr></tbody></table></div>
 
-<h2 id="projects">Projects in the rules file</h2>
-<p>A project section is optional. It sends the work on its repos out with a project, so the team store shares
-it at once:</p>
-<pre><code><span class="c">## project: pond-wiki</span>
-share: yes
-tickets: PW-
-- github.com/me/pond
-- github.com/me/*</code></pre>
-<div class="tbl"><table><thead><tr><th>Line</th><th>What it does</th></tr></thead><tbody><tr><td><code>share: yes</code> or <code>share: no</code></td><td>With <code>yes</code>, the records go out with the project. With <code>no</code>, or with no share line, they never go out.</td></tr><tr><td><code>tickets: PW-, POND-</code></td><td>The prefixes of the ticket keys of the project. A record names a ticket only when its key has one of these prefixes. A private record names no tickets.</td></tr></tbody></table></div>
-<p>A record goes out with a project only when each of its repos is in a <code>share: yes</code> project. If the
-repos are in two projects, it goes to the first of them in the file. <code>pond export --project slug</code>
-writes the records of one project only.</p>
-
-<h2 id="record">What a record holds</h2>
-<div class="tbl"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td><code>kind</code></td><td><code>session</code> or <code>memory</code></td></tr><tr><td><code>project</code></td><td>The slug of its project. <code>null</code> for a private record.</td></tr><tr><td><code>source_ref</code></td><td>A hash of the local id with a salt. The salt is in <code>~/.pond/cloud-salt</code> and never goes out.</td></tr><tr><td><code>text</code></td><td>The prompt and the reply, or the memory text. Your home folder becomes <code>~</code>. At most 16 KB.</td></tr><tr><td><code>embedding</code></td><td>The 768 numbers of its EmbeddingGemma vector</td></tr><tr><td><code>subjects</code></td><td>Its repos, the hashed session, and the pull requests and tickets that it names</td></tr><tr><td><code>created_at</code></td><td>The time of the exchange or of the memory</td></tr></tbody></table></div>
-<p>A record never holds an absolute path, a working folder, a branch name or a raw session id. The subjects let you
-remove every record of one repo, session, pull request or ticket later.</p>
+<h2 id="cloud">The cloud add-on</h2>
+<p><code>pond cloud &lt;args...&gt;</code> runs a separate program, <code>pond-cloud</code>, with the same
+arguments. pond looks for it in <code>POND_CLOUD_BIN</code>, then on your <code>PATH</code>. The add-on is not
+part of pond. It reads the export and decides what to send. Without the add-on, <code>pond cloud</code> prints a
+message and sends nothing.</p>
 <nav class="pager" aria-label="Pages"><a class="prev" href="/docs/memory/"><small>Previous</small>Memory</a><a class="next" href="/docs/benchmark/"><small>Next</small>Benchmark</a></nav>
 <p class="edit">Something wrong or missing? <a href="https://github.com/TedHaley/pondwiki/issues/new/choose">Tell us on GitHub</a>.</p>
 </main>

@@ -80,19 +80,35 @@ MEMORY = [
      "shows this line with its date after the evidence of the thought, and marks it when newer work exists."),
 ]
 
+ARTIFACTS = [
+    ("publish_artifact", "<code>html</code>, <code>title</code>; also <code>id</code>, <code>base_version</code>, <code>session</code>",
+     "Publishes one HTML page of at most 2 MiB. With no <code>id</code>, it makes a new artifact with version 1. With "
+     "<code>id</code>, it adds a version, and <code>base_version</code> must be the live version. If it is not, the "
+     "error names the live version. Returns <code>id</code>, <code>version</code> and the local <code>url</code>."),
+    ("artifacts", "<code>query</code>",
+     "The artifacts, newest first: the id, the title, the live version, the time of the last change and the local "
+     "URL. <code>query</code> keeps the titles that contain it."),
+    ("read_artifact", "<code>id</code>, <code>version</code> = the live version",
+     "The meta of one artifact (title, live version, times, session and folder) and the HTML of one version."),
+    ("delete_artifact", "<code>id</code>",
+     "Removes one artifact and all its versions from your Mac."),
+]
+
 page("mcp-tools", "MCP tools",
-     "pond MCP tools reference: search, thoughts, decisions and memory",
-     "Reference for the 13 tools of the pond MCP server: search, read, similar, list_repos, repo, thoughts, "
-     "recall, name_thought, decisions, remember, forget, memory and record_state, with their arguments.",
+     "pond MCP tools reference: search, thoughts, decisions, memory and artifacts",
+     "Reference for the 17 tools of the pond MCP server: search, read, similar, list_repos, repo, thoughts, "
+     "recall, name_thought, decisions, remember, forget, memory, record_state, publish_artifact, artifacts, "
+     "read_artifact and delete_artifact, with their arguments.",
      "MCP tools reference",
-     "This page lists the 13 tools of the pond MCP server, their arguments and what they return.",
+     "This page lists the 17 tools of the pond MCP server, their arguments and what they return.",
      f"""
-<p>Every connection gets all 13 tools. Each tool obeys the <a href="/docs/agents/#scope">scope</a> of the
-connection. A default value follows <code>=</code>.</p>
+<p>Every connection gets all 17 tools. Each tool obeys the <a href="/docs/agents/#scope">scope</a> of the
+connection, but the artifact tools do not use it. A default value follows <code>=</code>.</p>
 {table(["Group", "Tools"], [
     ["Search", "<code>search</code>, <code>read</code>, <code>similar</code>, <code>list_repos</code>, <code>repo</code>"],
     ["Work across sessions", "<code>thoughts</code>, <code>recall</code>, <code>name_thought</code>, <code>decisions</code>"],
     ["Memory", "<code>remember</code>, <code>forget</code>, <code>memory</code>, <code>record_state</code>"],
+    ["Artifacts", "<code>publish_artifact</code>, <code>artifacts</code>, <code>read_artifact</code>, <code>delete_artifact</code>"],
 ])}
 
 <h2 id="search">Search tools</h2>
@@ -117,6 +133,11 @@ connection. A default value follows <code>=</code>.</p>
 <p>A memory id has the form <code>claude:memory/&lt;folder&gt;/&lt;stem&gt;</code>. You can also give the path of
 the memory file. See <a href="/docs/memory/">Memory</a>.</p>
 {tools(MEMORY)}
+
+<h2 id="artifacts">Artifact tools</h2>
+<p>An artifact is one static HTML page with versions. Its id is a UUID. The daemon serves it at
+<code>http://127.0.0.1:8790/a/&lt;id&gt;</code>. See <a href="/docs/share/#artifacts">Artifacts</a>.</p>
+{tools(ARTIFACTS)}
 
 <h2 id="errors">Errors and the log</h2>
 <p>A bad argument, an unknown id or an item outside the scope comes back to the agent as a readable error. pond

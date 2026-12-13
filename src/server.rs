@@ -1,6 +1,6 @@
 //! The daemon: a local HTTP server. POST /mcp is the MCP server, POST /hook/prompt is the Claude Code prompt hook
 //! (src/hook.rs), GET /status is for `pond status`, GET /stats
-//! is the query stats of the menu bar, and the /thoughts and /thought routes are for the panel (mac/). It answers only requests from this Mac. The index opens on a thread of its own, so the server answers from the first second.
+//! is the query stats of the menu bar, GET /a/<id> is the page of an artifact (src/artifact.rs), and the /thoughts and /thought routes are for the panel (mac/). It answers only requests from this Mac. The index opens on a thread of its own, so the server answers from the first second.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -89,6 +89,15 @@ fn write_reply(mut s: TcpStream, code: u16, body: Option<Value>) {
     let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(&body));
 }
 
+/// The reply for an artifact page. The `sandbox` policy gives the page an origin of its own, so its scripts
+/// cannot call the routes of the daemon. `nosniff` keeps the browser from reading the page as another type.
+fn write_page(mut s: TcpStream, html: &str) {
+    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
+                        Content-Security-Policy: sandbox allow-scripts allow-popups allow-forms\r\n\
+                        X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", html.len());
+    let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(html.as_bytes()));
+}
+
 fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
     match (req.method.as_str(), req.path.as_str()) {
         ("POST", "/mcp") => {
@@ -136,6 +145,7 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
 
 pub fn run(port: u16) -> std::io::Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
+    crate::artifact::set_port(port);
     let engine: Arc<OnceLock<Arc<Engine>>> = Arc::new(OnceLock::new());
     let slot = engine.clone();
     if let Err(e) = crate::media::ensure() {
@@ -154,8 +164,15 @@ pub fn run(port: u16) -> std::io::Result<()> {
         let _ = std::thread::Builder::new().name("request".into()).spawn(move || {
             match read_request(&stream) {
                 Some(Ok(req)) => {
-                    let (code, body) = route(&req, engine.get());
-                    write_reply(stream, code, body);
+                    let page = req.path.strip_prefix("/a/").filter(|_| req.method == "GET").map(|rest| crate::artifact::page(rest, &req.query));
+                    match page {
+                        Some(Some(html)) => write_page(stream, &html),
+                        Some(None) => write_reply(stream, 404, Some(json!({"detail": "no such artifact or version"}))),
+                        None => {
+                            let (code, body) = route(&req, engine.get());
+                            write_reply(stream, code, body);
+                        }
+                    }
                 }
                 Some(Err((code, msg))) => write_reply(stream, code, Some(json!({"detail": msg}))),
                 None => {}

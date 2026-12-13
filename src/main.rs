@@ -1,6 +1,8 @@
 //! A background index of the user's code, documents and agent sessions, searched by agents through MCP. It has
 //! no interface. See GOALS.md.
 
+mod artifact;
+mod cloud;
 mod engine;
 mod hook;
 mod http;
@@ -43,18 +45,22 @@ const USAGE: &str = "usage: pond <command> [options]
                          that describe the work
                          (`name` takes a number or an id)
     memory restore <id>  write a forgotten memory file back from pond's store [--version N: that version]
-    share init           write a sample share rules file (~/.pond/share-rules.md) when there is none
-    share status         for each repo: if it exports, and the sessions and memories that export or stay local
-    export               your session and memory chunks as JSONL, with their vectors, but not those on the
-                         never-upload list of the share rules; it sends nothing
-                         [--project slug] [--since RFC3339 time] [--out FILE, default stdout]
+    artifacts [query]    your artifacts (HTML pages with versions), newest first, each with its local URL;
+                         the query is text in the title
+    publish <file.html>  make an artifact from an HTML file; the daemon serves it at its local URL
+                         [--title T] [--id ID: add a version to this artifact]
+    export               all your session and memory chunks, with their vectors, and your artifacts, as JSONL.
+                         No filter: the lines hold absolute paths and session ids. It sends nothing.
+                         [--since RFC3339 time] [--out FILE, default stdout]
+    cloud <args...>      run the separate pond-cloud add-on with these arguments; pond sends nothing without it
     serve               run the daemon in this terminal (launchd runs it after install)
     mcp                  MCP over stdio, bridged to the daemon (agents run this)
 
 Options: --port N (or POND_PORT, default 8790), --data DIR (or POND_DATA).";
 
 /// The options that take a value, so that their values are not taken for items.
-const WITH_VALUE: [&str; 9] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version", "--out"];
+const WITH_VALUE: [&str; 11] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version", "--out", "--title",
+                                "--id"];
 
 /// Call an MCP tool of the daemon, as an agent does. Ok is the text of its answer, and Err is the text of its error.
 fn tool(port: u16, name: &str, args: Value) -> Result<String, String> {
@@ -239,9 +245,9 @@ fn memory_restore(port: u16, id: &str, version: Option<&str>) -> bool {
     }
 }
 
-/// `pond export`: JSONL of the records that the share rules let out, to `out` or stdout, and a summary on stderr. It reads index.db
-/// itself; it does not need the daemon and sends nothing on the network.
-fn export(project: Option<String>, since: Option<&str>, out: Option<&str>) -> bool {
+/// `pond export`: JSONL of all records, to `out` or stdout, and a summary on stderr. It reads index.db and the
+/// artifact store itself; it does not need the daemon and sends nothing on the network.
+fn export(since: Option<&str>, out: Option<&str>) -> bool {
     let since = match since.map(chrono::DateTime::parse_from_rfc3339) {
         None => None,
         Some(Ok(t)) => Some(t.with_timezone(&chrono::Utc)),
@@ -250,8 +256,8 @@ fn export(project: Option<String>, since: Option<&str>, out: Option<&str>) -> bo
             return false;
         }
     };
-    let opts = index::share::Opts { project, since };
-    match index::share::export(&store::data_dir(), &store::home(), &opts, out.map(std::path::Path::new)) {
+    let opts = index::export::Opts { since };
+    match index::export::export(&store::data_dir(), &store::home(), env!("CARGO_PKG_VERSION"), &opts, out.map(std::path::Path::new)) {
         Ok(summary) => {
             eprintln!("{summary}");
             true
@@ -290,6 +296,11 @@ fn main() {
     if std::env::args_os().nth(1).is_some_and(|a| a == "hook") {
         hook::client();
     }
+    // before the options are read: each argument after `cloud` belongs to the add-on, also --data, --port and --help
+    if std::env::args_os().nth(1).is_some_and(|a| a == "cloud") {
+        let rest: Vec<std::ffi::OsString> = std::env::args_os().skip(2).collect();
+        std::process::exit(cloud::run(&rest));
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let flag = |name: &str| args.iter().any(|a| a == name);
@@ -316,7 +327,7 @@ fn main() {
         eprintln!("{OLD_NAME_NOTE}");
     }
     let rest = items.get(1..).unwrap_or_default();
-    if matches!(items.first().map(String::as_str), Some("status" | "search" | "thoughts" | "recall" | "decisions" | "export")) {
+    if matches!(items.first().map(String::as_str), Some("status" | "search" | "thoughts" | "recall" | "decisions" | "export" | "artifacts")) {
         // A command that only prints stops without a message when its reader closes the pipe (`| head`). The
         // commands that change something keep Rust's default, so that a closed pipe cannot stop them halfway.
         // SAFETY: set once at start, before any thread runs
@@ -360,15 +371,9 @@ fn main() {
                 false
             }
         },
-        Some("share") => {
-            let (data, home) = (store::data_dir(), store::home());
-            show(match rest.first().map(String::as_str) {
-                Some("init") => index::share::init(&data),
-                Some("status") => index::share::status(&data, &home),
-                _ => Err("usage: pond share init | pond share status".into()),
-            })
-        }
-        Some("export") => export(opt("--project"), opt("--since").as_deref(), opt("--out").as_deref()),
+        Some("artifacts") => artifact::cli_list(port, &rest.join(" ")),
+        Some("publish") => artifact::cli_publish(port, rest.first().map(String::as_str), opt("--title").as_deref(), opt("--id").as_deref()),
+        Some("export") => export(opt("--since").as_deref(), opt("--out").as_deref()),
         Some("mcp") => {
             mcp::stdio(port, &opt("--scope").unwrap_or_else(|| "auto".into()));
             true

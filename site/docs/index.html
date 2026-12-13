@@ -36,7 +36,7 @@
   </nav>
 </header>
 <div class="layout">
-<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/" aria-current="page">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Share by project</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/" aria-current="page">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
 <main>
 <p class="crumb">Docs</p>
 <h1>pond documentation</h1>
@@ -50,12 +50,12 @@ memories of your agents.</p>
 <div class="cards">
   <a href="/docs/install/"><b><i style="--c:var(--ink)"></i>Install</b><span>One command. It sets up Claude Code and Codex.</span></a>
   <a href="/docs/agents/"><b><i style="--c:var(--c-agents)"></i>Agents</b><span>What install adds to Claude Code and Codex, and how to connect other MCP clients.</span></a>
-  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 13 tools, their arguments and what they return.</span></a>
+  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 17 tools, their arguments and what they return.</span></a>
   <a href="/docs/memory/"><b><i style="--c:var(--c-owners)"></i>Memory</b><span>How pond saves, finds and forgets the memories of your agents.</span></a>
 </div>
 
 <h2 id="parts">The four parts</h2>
-<div class="tbl"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td>Background indexer</td><td>Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority.</td></tr><tr><td>MCP server</td><td>Gives your agents 13 tools: search, thoughts across sessions, earlier decisions and memory.</td></tr><tr><td>Three skills</td><td><code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories.</td></tr><tr><td>Menu bar item</td><td>Shows the status and the query stats. It opens the settings window.</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td>Background indexer</td><td>Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority.</td></tr><tr><td>MCP server</td><td>Gives your agents 17 tools: search, thoughts across sessions, earlier decisions, memory and artifacts.</td></tr><tr><td>Three skills</td><td><code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories.</td></tr><tr><td>Menu bar item</td><td>Shows the status and the query stats. It opens the settings window.</td></tr></tbody></table></div>
 <p>You use pond through your agents and the <code>pond</code> command. The menu bar item has no other
 window. pond shows no notifications.</p>
 
@@ -78,10 +78,10 @@ with <code>remember</code> and find them with <code>memory</code> when a memory 
 tool finds earlier decisions on a topic in your other sessions and memory files. Each decision links to the
 exchange where you made it. <a href="/docs/memory/">Read about memory</a>.</p>
 
-<h2 id="share">Share by project</h2>
-<p><code>pond export</code> writes your session and memory chunks to a file, for a team store. Each record goes
-out as private, and you share it in the team store. The repos and folders on your never-upload list stay local.
-<a href="/docs/share/">Read about sharing</a>.</p>
+<h2 id="share">Export and artifacts</h2>
+<p>An artifact is an HTML page that an agent publishes on your Mac. pond keeps its versions and serves it at a
+local URL. <code>pond export</code> writes all your sessions, memories and artifacts to a file on your Mac. The
+file holds everything, and pond sends nothing. <a href="/docs/share/">Read about the export and artifacts</a>.</p>
 
 <h2 id="query-stats">Query stats</h2>
 <p>The menu shows the queries of your agents in the last day, week and month. For each window, it shows the tokens

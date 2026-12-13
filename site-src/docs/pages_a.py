@@ -45,14 +45,14 @@ memories of your agents.</p>
 <div class="cards">
   <a href="/docs/install/"><b><i style="--c:var(--ink)"></i>Install</b><span>One command. It sets up Claude Code and Codex.</span></a>
   <a href="/docs/agents/"><b><i style="--c:var(--c-agents)"></i>Agents</b><span>What install adds to Claude Code and Codex, and how to connect other MCP clients.</span></a>
-  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 13 tools, their arguments and what they return.</span></a>
+  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 17 tools, their arguments and what they return.</span></a>
   <a href="/docs/memory/"><b><i style="--c:var(--c-owners)"></i>Memory</b><span>How pond saves, finds and forgets the memories of your agents.</span></a>
 </div>
 
 <h2 id="parts">The four parts</h2>
 {table(["Part", "What it does"], [
     ["Background indexer", "Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority."],
-    ["MCP server", "Gives your agents 13 tools: search, thoughts across sessions, earlier decisions and memory."],
+    ["MCP server", "Gives your agents 17 tools: search, thoughts across sessions, earlier decisions, memory and artifacts."],
     ["Three skills", "<code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories."],
     ["Menu bar item", "Shows the status and the query stats. It opens the settings window."],
 ])}
@@ -89,10 +89,10 @@ with <code>remember</code> and find them with <code>memory</code> when a memory 
 tool finds earlier decisions on a topic in your other sessions and memory files. Each decision links to the
 exchange where you made it. <a href="/docs/memory/">Read about memory</a>.</p>
 
-<h2 id="share">Share by project</h2>
-<p><code>pond export</code> writes your session and memory chunks to a file, for a team store. Each record goes
-out as private, and you share it in the team store. The repos and folders on your never-upload list stay local.
-<a href="/docs/share/">Read about sharing</a>.</p>
+<h2 id="share">Export and artifacts</h2>
+<p>An artifact is an HTML page that an agent publishes on your Mac. pond keeps its versions and serves it at a
+local URL. <code>pond export</code> writes all your sessions, memories and artifacts to a file on your Mac. The
+file holds everything, and pond sends nothing. <a href="/docs/share/">Read about the export and artifacts</a>.</p>
 
 <h2 id="query-stats">Query stats</h2>
 <p>The menu shows the queries of your agents in the last day, week and month. For each window, it shows the tokens
@@ -199,8 +199,10 @@ Install does not change your shell files.</p></div>
     ["<code>pond thoughts</code>, <code>open</code>, <code>recall</code>, <code>watch</code>, <code>name</code>", 'Your work across sessions (see <a href="/docs/thoughts/#cli">Thoughts</a>).'],
     ["<code>pond decisions &lt;topic&gt;</code>", "Earlier decisions about a topic. Options: <code>--limit 8</code>, <code>--since 2w</code>, <code>--project name</code>."],
     ["<code>pond memory restore &lt;id&gt;</code>", 'Writes a forgotten memory file back (see <a href="/docs/memory/#forget">Forget and restore</a>).'],
-    ["<code>pond share init</code>, <code>share status</code>", "Writes a sample share rules file to <code>~/.pond/share-rules.md</code>. Shows for each repo if it exports, and the sessions and memories that export or stay local."],
-    ["<code>pond export</code>", "Writes your session and memory chunks, with their vectors, as JSONL. It leaves out what is on the never-upload list. It sends nothing on the network. Options: <code>--project slug</code>, <code>--since</code> RFC 3339 time, <code>--out FILE</code> (default stdout)."],
+    ["<code>pond artifacts [query]</code>", 'Lists your artifacts, newest first, each with its local URL. The query is text in the title (see <a href="/docs/share/#artifacts">Artifacts</a>).'],
+    ["<code>pond publish &lt;file.html&gt;</code>", "Makes an artifact from an HTML file. Options: <code>--title T</code>, <code>--id ID</code> (adds a version to that artifact)."],
+    ["<code>pond export</code>", 'Writes all your session and memory chunks, with their vectors, and your artifacts as JSONL. It has no filter, and it sends nothing on the network. Options: <code>--since</code> RFC 3339 time, <code>--out FILE</code> (default stdout). See <a href="/docs/share/">Export and artifacts</a>.'],
+    ["<code>pond cloud &lt;args...&gt;</code>", 'Runs the separate <code>pond-cloud</code> add-on with the same arguments. pond sends nothing without it (see <a href="/docs/share/#cloud">The cloud add-on</a>).'],
     ["<code>pond serve</code>", "Runs the daemon in this terminal. After install, launchd runs it."],
     ["<code>pond mcp</code>", "MCP over stdio, connected to the daemon. Agents run this command."],
 ])}

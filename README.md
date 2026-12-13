@@ -14,7 +14,8 @@ It has four parts:
 - **A background indexer.** It indexes your code, documents and agent sessions on your Mac. It runs at background
   priority and starts work only on file events.
 - **An MCP server** for your agents: search (`search`, `read`, `similar`, `repo`), work across sessions (`thoughts`,
-  `recall`, `name_thought`, `decisions`) and memory (`remember`, `forget`, `memory`, `record_state`).
+  `recall`, `name_thought`, `decisions`), memory (`remember`, `forget`, `memory`, `record_state`) and artifacts
+  (`publish_artifact`, `artifacts`, `read_artifact`, `delete_artifact`).
 - **Three skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
   how to show your thoughts. `pond-memory` tells them how to save and find memories.
 - **A menu bar item** that shows the status, the query stats and the settings.
@@ -88,35 +89,48 @@ Agents use the same search through MCP.
 
 ## Export
 
-`pond export` writes your session and memory chunks, with their vectors, as JSONL. It only writes a file or stdout.
-It sends nothing on the network. File contents and file vectors never go into an export.
+pond makes and keeps everything on your Mac: sessions, memories and artifacts. `pond export` is the one way to
+read all of it as a file. It writes JSONL to a file or to stdout. It sends nothing on the network.
 
 ```bash
-pond share init          # write a sample rules file to ~/.pond/share-rules.md
-pond share status        # for each repo: what exports and what stays local
-pond export --out chunks.jsonl [--since 2026-12-01T00:00:00Z]
+pond export --out pond.jsonl [--since 2026-12-01T00:00:00Z]
 ```
 
-The export is private first. A record names no project, so a team store keeps it for you only, until you share it
-there. The rules file lists what never goes out:
+The export holds everything. It has no filter. Each line holds the full text, absolute paths and the ids of your
+sessions. The file stays on your Mac. You, or a sync client that you install, decide what to send. File contents
+and file vectors never go into an export.
 
-- The `## never upload` section lists git remotes (`github.com/me/app`, `*` in the owner or the name) and folder
-  globs (`~/scratch/**`). A session or memory that relates to one of them stays local, also when it relates to
-  other repos.
-- A subject in the `## blocked` section (`- ticket: ABC-123`) stays local.
+Each line is one JSON object. This is version 1 of the format:
 
-A `## project: <slug>` section is optional. With `share: yes`, the work on its repos goes out with that project.
-With `share: no`, it never goes out. These rules apply to projects:
+- The header: `{"type":"header","pond_export":1,"app":"0.22.0","home":"/Users/me","since":null}`.
+- One `"type":"session"` line for each exchange (a prompt and its reply): `id` (`<session id>#<k>`), `session`,
+  `text`, `embedding` (768 numbers or `null`), `created_at` (RFC 3339 or `null`), `rels`, `prs` and `tickets`.
+- One `"type":"memory"` line for each memory chunk, with the same fields. Its `session` is `null`.
+- One `"type":"artifact"` line for the live version of each artifact: `id`, `title`, `version`, `html`,
+  `created_at`, `updated_at`, `session` and `rels`.
 
-- A record goes out with a project only when each of its repos is in a `share: yes` project. If the repos are in
-  two projects, it goes to the first of them in the file.
-- A ticket key is a subject only when it starts with a prefix on the `tickets:` line of its project
-  (`tickets: PW-, POND-`). A record with no project sends no ticket subjects.
+`rels` is a list of `{"repo","path"}`: the working folder and each file that an exchange touched. `repo` is the
+git remote (`github.com/me/app`) or `null`. `prs` and `tickets` are the pull requests and tickets that the text
+names. `--since` leaves out the records with a time before it. A record with no time always goes out.
 
-A session chunk relates to the repo of its working folder and to the repos of the files that it touched. A memory
-relates to the repo of its folder. Each record names its subjects (repo, session, pull request, ticket), so that you
-can remove all records of one subject later. Session ids go out only as a hash with a salt. The salt is in
-`~/.pond/cloud-salt` and never goes out.
+`pond cloud <args...>` runs the separate `pond-cloud` add-on with the same arguments. pond finds it through
+`POND_CLOUD_BIN`, then on your `PATH`. The add-on is not part of pond. Without it, `pond cloud` prints a message
+and sends nothing.
+
+## Artifacts
+
+An artifact is one static HTML page with versions. Agents publish artifacts with the `publish_artifact` tool, and
+the daemon serves each one at `http://127.0.0.1:8790/a/<id>`. The tools `artifacts`, `read_artifact` and
+`delete_artifact` list, read and remove them.
+
+```bash
+pond publish report.html --title "Latency report"   # a new artifact
+pond artifacts                                      # the list, newest first, with the URLs
+pond publish report.html --id <id>                  # a new version of an artifact
+```
+
+pond keeps artifacts in `~/.pond/artifacts/<id>/`: `meta.json` and one `v<n>.html` for each version. Versions
+never change. A title has 1 to 200 characters, and a page has at most 2 MiB.
 
 ## Settings
 

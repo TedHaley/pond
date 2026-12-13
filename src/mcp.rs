@@ -197,6 +197,10 @@ fn call(name: &str, a: &Map<String, Value>, conn: &Conn, e: &Arc<Engine>) -> Res
         "forget" => crate::remember::mcp_forget(e, a, conn),
         "memory" => crate::memtool::mcp_memory(e, a, conn),
         "record_state" => crate::memtool::mcp_record_state(e, a, conn),
+        "publish_artifact" => crate::artifact::mcp_publish(e, a, conn),
+        "artifacts" => crate::artifact::mcp_list(a),
+        "read_artifact" => crate::artifact::mcp_read(a),
+        "delete_artifact" => crate::artifact::mcp_delete(a),
         "list_repos" => Ok(ix.mcp_list_repos(&|root| index::scopes::repo_allowed(sc, root))),
         "repo" => {
             let part = a.get("part").and_then(Value::as_str).unwrap_or("overview");

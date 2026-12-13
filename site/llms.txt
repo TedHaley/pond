@@ -42,6 +42,13 @@ Memory:
 - `memory`: the memories that rank for a topic, or one memory in full with the sessions that wrote and changed it.
 - `record_state`: record the next step, a blocker, or who the work waits on.
 
+Artifacts:
+
+- `publish_artifact`: publish one static HTML page (at most 2 MiB) on the Mac. It returns the id, the version and the local URL. With an id, it adds a version, and `base_version` must be the live version.
+- `artifacts`: the artifacts, newest first, with their local URLs.
+- `read_artifact`: the meta and the HTML of one artifact.
+- `delete_artifact`: remove one artifact and all its versions.
+
 The full list, with arguments: https://pensieve.tools/docs/mcp-tools/
 
 ## Skills
@@ -52,11 +59,11 @@ The full list, with arguments: https://pensieve.tools/docs/mcp-tools/
 
 ## Command line
 
-`pond install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `share init`, `share status`, `export`, `serve` and `mcp`.
+`pond install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `artifacts [query]`, `publish <file.html>`, `export`, `cloud <args...>`, `serve` and `mcp`.
 
-## Share by project
+## Export and artifacts
 
-The user puts repos and folders into projects in `~/.pond/share-rules.md`, each with `share: yes` or `share: no`. `pond export` writes the session and memory chunks of shared projects, with their vectors, as JSONL. It sends nothing on the network and never writes file contents. A record that relates to a `share: no` project, or to a repo in no project, stays local. A `tickets:` line lists the ticket key prefixes of a project; other ticket keys are not subjects. Details: https://pensieve.tools/docs/share/
+An artifact is one static HTML page with versions. pond keeps it in `~/.pond/artifacts` and the daemon serves it at `http://127.0.0.1:8790/a/<id>`. `pond export` writes all session and memory chunks, with their vectors, and all artifacts as JSONL to a file on the Mac. The export has no filter: each line holds the full text, absolute paths and session ids. It sends nothing on the network and never writes file contents. The user, or a sync client that the user installs, decides what to send. `pond cloud <args...>` only runs the separate `pond-cloud` add-on; without it, pond sends nothing. Details: https://pensieve.tools/docs/share/
 
 ## Measured
 
@@ -70,7 +77,7 @@ One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 
 - [MCP tools](https://pensieve.tools/docs/mcp-tools/): every tool, its arguments and what it returns
 - [Thoughts](https://pensieve.tools/docs/thoughts/): work joined across agent sessions
 - [Memory](https://pensieve.tools/docs/memory/): Claude Code memory files, the prompt hook and `record_state`
-- [Share by project](https://pensieve.tools/docs/share/): the share rules, and what `pond export` writes
+- [Export and artifacts](https://pensieve.tools/docs/share/): artifacts, and what `pond export` writes
 - [Benchmark](https://pensieve.tools/docs/benchmark/): method, results and limits
 - [Privacy and data](https://pensieve.tools/docs/privacy/): what stays local and what uses the network
 - [FAQ](https://pensieve.tools/docs/faq/)
