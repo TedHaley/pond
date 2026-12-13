@@ -54,7 +54,7 @@ memories of your agents.</p>
     ["Background indexer", "Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority."],
     ["MCP server", "Gives your agents 17 tools: search, thoughts across sessions, earlier decisions, memory and artifacts."],
     ["Three skills", "<code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories."],
-    ["Menu bar item", "Shows the status and the query stats. It opens the settings window."],
+    ["Menu bar item", "Shows what pond does now, whether the pond-cloud add-on sends records to a hosted pond, and the number of your sessions, thoughts, memories, artifacts and repos. It opens the settings window."],
 ])}
 <p>You use pond through your agents and the <code>pond</code> command. The menu bar item has no other
 window. pond shows no notifications.</p>
@@ -95,8 +95,9 @@ local URL. <code>pond export</code> writes all your sessions, memories and artif
 file holds everything, and pond sends nothing. <a href="/docs/share/">Read about the export and artifacts</a>.</p>
 
 <h2 id="query-stats">Query stats</h2>
-<p>The menu shows the queries of your agents in the last day, week and month. For each window, it shows the tokens
-and the time that the queries saved and spent. The saving is an estimate. It comes from a model of grep hunts,
+<p>The daemon counts the queries of your agents in the last day, week and month. For each window, it counts the
+tokens and the time that the queries saved and spent. <code>curl -s http://127.0.0.1:8790/stats</code> shows the
+counts. The saving is an estimate. It comes from a model of grep hunts,
 measured in agent transcripts.</p>
 <ul>
   <li>Each query that found something gets the cost of one grep hunt, times the share of queries that replace a hunt (19 of 45 in a replay).</li>

@@ -894,8 +894,21 @@ pub fn status(port: u16) -> bool {
         Some(s) if s.get("sessions").is_none() => println!("index: counting, ask again in a few seconds"),
         Some(s) => {
             println!("index: {} repos, {} code chunks, {} files, {} sessions", s["repos"], s["code_chunks"], s["files"], s["sessions"]);
+            // a daemon from before these counts has no "memories"
+            if s.get("memories").is_some() {
+                println!("yours: {} thoughts, {} memories, {} artifacts, {} skills", s["thoughts"], s["memories"], s["artifacts"], s["skills"]);
+                match s["cloud"]["last_sync"].as_str() {
+                    Some(t) => println!("cloud: the pond-cloud add-on did its last sync at {t}"),
+                    None => println!("cloud: local only, the pond-cloud add-on did no sync on this Mac"),
+                }
+            }
             let busy: Vec<&str> = s["busy"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-            println!("now: {}", if busy.is_empty() { "idle".to_string() } else { format!("indexing {}", busy.join(", ")) });
+            let (saves, indexes): (Vec<&str>, Vec<&str>) = busy.iter().partition(|b| **b == "memory");
+            println!("now: {}", match (indexes.is_empty(), saves.is_empty()) {
+                (true, true) => "idle".to_string(),
+                (true, false) => "saving a memory".to_string(),
+                (false, _) => format!("indexing {}", indexes.join(", ")),
+            });
             if let Some(d) = s.get("downloading") {
                 println!("model download: {} of {} bytes", d["done"], d["total"]);
             }

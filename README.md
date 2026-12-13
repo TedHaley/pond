@@ -18,7 +18,7 @@ It has four parts:
   (`publish_artifact`, `artifacts`, `read_artifact`, `delete_artifact`).
 - **Three skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
   how to show your thoughts. `pond-memory` tells them how to save and find memories.
-- **A menu bar item** that shows the status, the query stats and the settings.
+- **A menu bar item** that shows the state, the counts of your records and the settings.
 
 Everything stays on your Mac. pond has one model, EmbeddingGemma, for the embeddings. It has no text model.
 
@@ -61,8 +61,9 @@ mode: it logs what it would show and shows nothing. `pond status` shows its mode
 
 ## Query stats
 
-The menu shows the queries of the last day, week and month, with the tokens and time that they saved and spent. The
-saving is an estimate from a model of grep hunts in agent transcripts.
+The daemon counts the queries of the last day, week and month, with the tokens and time that they saved and spent.
+`curl -s http://127.0.0.1:8790/stats` shows them. The saving is an estimate from a model of grep hunts in agent
+transcripts.
 
 ## Thoughts
 
@@ -103,11 +104,16 @@ and file vectors never go into an export.
 Each line is one JSON object. This is version 1 of the format:
 
 - The header: `{"type":"header","pond_export":1,"app":"0.22.0","home":"/Users/me","since":null}`.
+- One `"type":"thought"` line for each thought, before the session lines: `id`, `name`, `started`, `updated` and
+  `parts`. A part is `{"session","a","z"}`: the exchanges `a` to `z` of one session.
 - One `"type":"session"` line for each exchange (a prompt and its reply): `id` (`<session id>#<k>`), `session`,
   `text`, `embedding` (768 numbers or `null`), `created_at` (RFC 3339 or `null`), `rels`, `prs` and `tickets`.
 - One `"type":"memory"` line for each memory chunk, with the same fields. Its `session` is `null`.
 - One `"type":"artifact"` line for the live version of each artifact: `id`, `title`, `version`, `html`,
   `created_at`, `updated_at`, `session` and `rels`.
+- One `"type":"skill"` line for each of your own skills: `id`, `name`, `description`, `updated_at`, `files`
+  (`{"path","text"}` for `SKILL.md` and the text files beside it) and `rels`. Your own skills are the folders
+  with a `SKILL.md` file in `~/.claude/skills` and `~/.agents/skills`. Skills that a plugin installed do not go out.
 
 `rels` is a list of `{"repo","path"}`: the working folder and each file that an exchange touched. `repo` is the
 git remote (`github.com/me/app`) or `null`. `prs` and `tickets` are the pull requests and tickets that the text

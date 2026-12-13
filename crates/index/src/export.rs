@@ -6,9 +6,12 @@
 //!
 //! Each line is one JSON object:
 //! 1. The header: `{"type":"header","pond_export":1,"app","home","since"}`.
-//! 2. One `"type":"session"` line for each exchange (a prompt and its reply).
-//! 3. One `"type":"memory"` line for each memory chunk.
-//! 4. One `"type":"artifact"` line for the live version of each artifact.
+//! 2. One `"type":"thought"` line for each thought: its name and its parts. A part is the exchanges `a` to `z`
+//!    of one session. These lines come before the session lines, so that a reader can map each exchange to its
+//!    thought in one pass.
+//! 3. One `"type":"session"` line for each exchange (a prompt and its reply). Its id is `<session>#<k>`.
+//! 4. One `"type":"memory"` line for each memory chunk. Its id is `<memory>#<chunk>`.
+//! 5. One `"type":"artifact"` line for the live version of each artifact.
 //!
 //! `rels` names the repo and the path of the working folder and of each touched file. `prs` and `tickets` are the
 //! pull requests and tickets that the text names, at most 20 of each. A record with no vector or no time has
@@ -21,7 +24,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use store::rusqlite::{self, Connection, OpenFlags};
 
-use crate::{artifacts, family, memory, thoughts, vectors};
+use crate::{artifacts, family, memory, skills, thoughts, vectors};
 
 /// The version of the contract. It goes up when a reader of version 1 cannot read the new lines.
 pub const VERSION: u32 = 1;
@@ -63,22 +66,55 @@ pub struct Artifact {
     pub rels: Vec<Rel>,
 }
 
+/// The exchanges `a` to `z` of one session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Part {
+    pub session: String,
+    pub a: i64,
+    pub z: i64,
+}
+
+/// A thought line: one piece of work, which can have parts in more than one session.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Thought {
+    pub id: String,
+    pub name: String,
+    pub started: Option<String>,
+    pub updated: Option<String>,
+    pub parts: Vec<Part>,
+}
+
 /// One line of the export. The `type` field comes first.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Line {
     Header { pond_export: u32, app: String, home: String, since: Option<String> },
+    Thought(Thought),
     Session(Record),
     Memory(Record),
     Artifact(Artifact),
+    Skill(Skill),
+}
+
+/// A skill line: one of the user's own skills, with the text of its files.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Skill {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub updated_at: Option<String>,
+    pub files: Vec<skills::File>,
+    pub rels: Vec<Rel>,
 }
 
 /// The number of lines of each type.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Counts {
+    pub thoughts: usize,
     pub sessions: usize,
     pub memories: usize,
     pub artifacts: usize,
+    pub skills: usize,
 }
 
 /// The options of a run.
@@ -200,6 +236,32 @@ pub fn run(c: &Connection, opts: &Opts, repos: &mut Repos, out: &mut Sink) -> Re
     let mut counts = Counts::default();
     let err = |e: rusqlite::Error| format!("index.db: {e}");
 
+    // A thought goes out with all its parts, also the parts older than `--since`: a reader needs the full ranges
+    // to map an exchange.
+    let mut parts: HashMap<String, Vec<Part>> = HashMap::new();
+    let mut st = c.prepare("SELECT thought_id, session_id, a, z FROM thought_parts ORDER BY started, session_id, a").map_err(err)?;
+    // index.db keeps the end of a part exclusive. The contract gives the last exchange.
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, Part { session: r.get(1)?, a: r.get(2)?, z: r.get::<_, i64>(3)? - 1 }))).map_err(err)?;
+    for row in rows {
+        let (id, part) = row.map_err(err)?;
+        if part.z >= part.a {
+            parts.entry(id).or_default().push(part);
+        }
+    }
+    type ThoughtRow = (String, String, Option<String>, Option<String>);
+    let mut st = c.prepare("SELECT id, COALESCE(name, auto_name, ''), started, updated FROM thoughts ORDER BY updated DESC, id").map_err(err)?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(err)?;
+    for row in rows {
+        let (id, name, started, updated): ThoughtRow = row.map_err(err)?;
+        let updated = updated.as_deref().and_then(rfc3339);
+        let Some(parts) = parts.remove(&id) else { continue };
+        if opts.too_old(updated.as_deref()) {
+            continue;
+        }
+        out(&Line::Thought(Thought { id, name, started: started.as_deref().and_then(rfc3339), updated, parts }))?;
+        counts.thoughts += 1;
+    }
+
     // exchanges: the pull requests and tickets of each exchange are the ones that it names itself, so that a long
     // session does not put the refs of all its work on each record
     let mut st = c.prepare(
@@ -290,9 +352,24 @@ pub fn run_artifacts(data: &Path, opts: &Opts, repos: &mut Repos, out: &mut Sink
     Ok(n)
 }
 
+/// Give `out` one line for each of the user's own skills below `home`. Ok is the number of lines. The folder of
+/// a skill is its relation, so that a skill in a git checkout names its repo.
+pub fn run_skills(home: &Path, opts: &Opts, repos: &mut Repos, out: &mut Sink) -> Result<usize, String> {
+    let mut n = 0;
+    for s in skills::list(home) {
+        if opts.too_old(s.updated_at.as_deref()) {
+            continue;
+        }
+        let rels = rels_of(repos, &s.path, &[]);
+        out(&Line::Skill(Skill { id: s.id, name: s.name, description: s.description, updated_at: s.updated_at, files: s.files, rels }))?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 /// The summary of an export, for stderr.
 pub fn summary(c: &Counts) -> String {
-    format!("exported {} session lines, {} memory chunks, {} artifacts", c.sessions, c.memories, c.artifacts)
+    format!("exported {} thoughts, {} session lines, {} memory chunks, {} artifacts, {} skills", c.thoughts, c.sessions, c.memories, c.artifacts, c.skills)
 }
 
 /// A new file that only the user can read (mode 0600). A file that exists is made empty first.
@@ -336,6 +413,7 @@ pub fn export(data: &Path, home: &Path, app: &str, opts: &Opts, out: Option<&Pat
         None => Counts::default(),
     };
     counts.artifacts = run_artifacts(data, opts, &mut repos, &mut put)?;
+    counts.skills = run_skills(home, opts, &mut repos, &mut put)?;
     w.flush().map_err(|e| e.to_string())?;
     let note = if index.is_none() { format!("\n{} does not exist: the export has no sessions and no memories", data.join("index.db").display()) } else { String::new() };
     Ok(format!("{}{note}", summary(&counts)))
@@ -427,7 +505,7 @@ mod tests {
     #[test]
     fn a_run_writes_every_record_in_the_shape_of_the_contract() {
         let (got, counts) = lines(&index(), &Opts::default());
-        assert_eq!(counts, Counts { sessions: 4, memories: 3, artifacts: 0 });
+        assert_eq!(counts, Counts { thoughts: 0, sessions: 4, memories: 3, artifacts: 0, skills: 0 });
         let ids: Vec<&str> = got.iter().map(|v| v["id"].as_str().unwrap()).collect();
         assert_eq!(ids, ["claude:s1#0", "claude:s1#1", "claude:s2#0", "claude:s3#0",
                          "claude:memory/-Users-me/home#0", "claude:memory/-w-app/rule#0", "claude:memory/-w-app/rule#1"]);
@@ -483,6 +561,34 @@ mod tests {
     }
 
     #[test]
+    fn thought_lines_come_first_with_all_their_parts() {
+        let db = index();
+        db.tx(|t| {
+            t.execute_batch(
+                "INSERT INTO thoughts VALUES('th_new', 'Login fix', 'fix login', '2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z', 2, 2);
+                 INSERT INTO thoughts VALUES('th_old', NULL, 'old work', '2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z', 1, 1);
+                 INSERT INTO thoughts VALUES('th_empty', NULL, 'no parts', NULL, NULL, 0, 0);
+                 INSERT INTO thought_parts VALUES('th_new', 'claude:s1', 0, 2, '2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z');
+                 INSERT INTO thought_parts VALUES('th_new', 'claude:s2', 0, 1, '2026-12-02T09:00:00Z', '2026-12-02T09:00:00Z');
+                 INSERT INTO thought_parts VALUES('th_old', 'claude:s3', 0, 1, '2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z');")
+        }).unwrap();
+        let (got, counts) = lines(&db, &Opts::default());
+        assert_eq!(counts.thoughts, 2, "a thought with no parts gives no line");
+        assert_eq!(got[0], json!({
+            "type": "thought", "id": "th_new", "name": "Login fix",
+            "started": "2026-12-01T10:00:00.000Z", "updated": "2026-12-02T10:00:00.000Z",
+            "parts": [{"session": "claude:s1", "a": 0, "z": 1}, {"session": "claude:s2", "a": 0, "z": 0}],
+        }), "the name that the user gave, and the last exchange of each part");
+        assert_eq!((&got[1]["id"], &got[1]["name"]), (&json!("th_old"), &json!("old work")));
+        assert_eq!(got[2]["type"], "session");
+
+        let since = Opts { since: Some(chrono::DateTime::parse_from_rfc3339("2026-12-01T12:00:00Z").unwrap().with_timezone(&chrono::Utc)) };
+        let (got, counts) = lines(&db, &since);
+        assert_eq!(counts.thoughts, 1);
+        assert_eq!(got[0]["parts"].as_array().unwrap().len(), 2, "also the part with exchanges older than --since");
+    }
+
+    #[test]
     fn floats_are_written_short() {
         let r = Record { id: "a#0".into(), session: None, text: String::new(), embedding: Some(vec![0.1, -0.25]), created_at: None,
                          rels: Vec::new(), prs: Vec::new(), tickets: Vec::new() };
@@ -515,7 +621,7 @@ mod tests {
         std::fs::write(&out, "an old export").unwrap();
         std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o644)).unwrap();
         let summary = export(&data, Path::new("/Users/me"), "9.9.9", &Opts::default(), Some(&out)).unwrap();
-        assert!(summary.starts_with("exported 0 session lines, 0 memory chunks, 2 artifacts"), "{summary}");
+        assert!(summary.starts_with("exported 0 thoughts, 0 session lines, 0 memory chunks, 2 artifacts"), "{summary}");
         assert!(summary.contains("index.db does not exist"), "{summary}");
         assert_eq!(std::fs::metadata(&out).unwrap().permissions().mode() & 0o777, 0o600, "also a file that was there");
         let got = file_lines(&out);
@@ -529,7 +635,7 @@ mod tests {
         assert_eq!((&got[2]["id"], &got[2]["session"], &got[2]["rels"]), (&json!(old.id), &Value::Null, &json!([])), "no folder: no rels");
 
         let summary = export(&data, Path::new("/Users/me"), "9.9.9", &Opts { since: Some(cut) }, Some(&out)).unwrap();
-        assert!(summary.starts_with("exported 0 session lines, 0 memory chunks, 1 artifacts"), "{summary}");
+        assert!(summary.starts_with("exported 0 thoughts, 0 session lines, 0 memory chunks, 1 artifacts"), "{summary}");
         let got = file_lines(&out);
         assert_eq!(got[0]["since"], utc(cut));
         assert_eq!(got.iter().skip(1).map(|v| v["id"].as_str().unwrap()).collect::<Vec<_>>(), [a.id.as_str()]);

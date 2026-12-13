@@ -28,6 +28,14 @@ pub fn find(bin: Option<&OsStr>, path: Option<&OsStr>) -> Option<PathBuf> {
     std::env::split_paths(path?).filter(|d| !d.as_os_str().is_empty()).map(|d| d.join(ADDON)).find(|p| is_program(p))
 }
 
+/// The time of the last sync of the add-on, from `<home>/.pond-cloud/state.json`. None when the add-on did no
+/// sync on this Mac. pond only reads the time: it shows whether this Mac sends records to a hosted pond.
+pub fn last_sync(home: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(home.join(".pond-cloud").join("state.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v["last_sync"].as_str().filter(|t| !t.is_empty()).map(String::from)
+}
+
 /// Replace this process with the add-on. It gets `args` as they are, and POND_BIN (the path of this program,
 /// unless the variable is set) so that it calls the same pond. Returns only on failure, with the exit code.
 pub fn run(args: &[OsString]) -> i32 {
@@ -80,6 +88,21 @@ mod tests {
         assert_eq!(find(None, Some(d.join("a").as_os_str())), None);
         assert_eq!(find(None, None), None);
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_last_sync_comes_from_the_state_file_of_the_add_on() {
+        let home = scratch("state");
+        assert_eq!(last_sync(&home), None, "no add-on folder");
+        let dir = home.join(".pond-cloud");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("state.json"), r#"{"last_sync":null,"artifacts":{}}"#).unwrap();
+        assert_eq!(last_sync(&home), None, "the add-on did no sync yet");
+        std::fs::write(dir.join("state.json"), r#"{"last_sync":"2026-12-12T10:00:00Z","artifacts":{}}"#).unwrap();
+        assert_eq!(last_sync(&home).as_deref(), Some("2026-12-12T10:00:00Z"));
+        std::fs::write(dir.join("state.json"), "not json").unwrap();
+        assert_eq!(last_sync(&home), None);
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

@@ -167,6 +167,13 @@ not change after it. A record with no time always goes out.</p>
 <p>One line follows for each exchange of a session (<code>"type":"session"</code>), for each chunk of a memory
 (<code>"type":"memory"</code>) and for each artifact (<code>"type":"artifact"</code>). An exchange is one prompt
 and its reply.</p>
+<p>Before the session lines, one line (<code>"type":"thought"</code>) gives each thought. A reader uses the parts
+to find the thought of each exchange.</p>
+{table(["Field of a thought line", "Value"], [
+    ["<code>id</code>, <code>name</code>", "The id of the thought, and the name that you gave it or that pond made."],
+    ["<code>started</code>, <code>updated</code>", "The times of its first and of its last exchange (RFC 3339, UTC), or <code>null</code>."],
+    ["<code>parts</code>", "A list of <code>{{\"session\", \"a\", \"z\"}}</code>: the exchanges <code>a</code> to <code>z</code> of one session. A thought has all its parts, also with <code>--since</code>."],
+])}
 {table(["Field of a session or memory line", "Value"], [
     ["<code>id</code>", "The session id and the number of the exchange (<code>&lt;session&gt;#&lt;k&gt;</code>), or the memory id and the number of the chunk."],
     ["<code>session</code>", "The session id. <code>null</code> for a memory."],
@@ -183,6 +190,15 @@ and its reply.</p>
     ["<code>created_at</code>, <code>updated_at</code>", "The times of version 1 and of the live version."],
     ["<code>session</code>", "The session of the agent that published it, or <code>null</code>."],
     ["<code>rels</code>", "The working folder of the publisher, as for a session. An empty list when pond does not know the folder."],
+])}
+<p>The last lines (<code>"type":"skill"</code>) give your own skills: the folders with a <code>SKILL.md</code> file
+in <code>~/.claude/skills</code> and <code>~/.agents/skills</code>. Skills that a plugin installed do not go
+out.</p>
+{table(["Field of a skill line", "Value"], [
+    ["<code>id</code>, <code>name</code>, <code>description</code>", "The name of the folder, and the name and the description from the front matter of <code>SKILL.md</code>."],
+    ["<code>updated_at</code>", "The newest change time of its files (RFC 3339, UTC)."],
+    ["<code>files</code>", "A list of <code>{{\"path\", \"text\"}}</code>: <code>SKILL.md</code> first, then the text files beside it. At most 64 files of at most 256 KiB each. pond does not follow links in the folder."],
+    ["<code>rels</code>", "The folder of the skill, as for a session."],
 ])}
 
 <h2 id="cloud">The cloud add-on</h2>

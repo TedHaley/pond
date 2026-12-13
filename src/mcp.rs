@@ -193,8 +193,8 @@ fn call(name: &str, a: &Map<String, Value>, conn: &Conn, e: &Arc<Engine>) -> Res
             usage::note(found.len() as i64, Value::Array(found));
             Ok(Value::String(out))
         }
-        "remember" => crate::remember::mcp_remember(e, a, conn),
-        "forget" => crate::remember::mcp_forget(e, a, conn),
+        "remember" => e.busy("memory", || crate::remember::mcp_remember(e, a, conn)),
+        "forget" => e.busy("memory", || crate::remember::mcp_forget(e, a, conn)),
         "memory" => crate::memtool::mcp_memory(e, a, conn),
         "record_state" => crate::memtool::mcp_record_state(e, a, conn),
         "publish_artifact" => crate::artifact::mcp_publish(e, a, conn),

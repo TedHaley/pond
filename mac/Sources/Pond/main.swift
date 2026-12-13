@@ -37,32 +37,50 @@ enum Daemon {
         return "Running · \(n("sessions")) sessions · \(n("thoughts")) thoughts · \(n("repos")) repos"
     }
 
-    /// One window of /stats in one line:
-    /// "Last week · 42 queries · tokens ~31k saved, ~11k spent · time ~9 min saved, ~2 min spent".
-    static func statsLine(_ label: String, _ w: [String: Any]?) -> String {
-        let n = { (k: String) in (w?[k] as? Int) ?? 0 }
-        // lookups only: read, list_repos and name_thought calls are not queries and earn no saving
-        let lookups = n("lookups")
-        if lookups == 0 { return "\(label) · no queries" }
-        return "\(label) · \(lookups) \(lookups == 1 ? "query" : "queries")"
-            + " · tokens ~\(tokens(n("tokens_saved"))) saved, ~\(tokens(n("tokens_spent"))) spent"
-            + " · time ~\(duration(n("seconds_saved"))) saved, ~\(duration(n("seconds_spent"))) spent"
+    /// What the daemon does now, from /status.
+    static func stateLine(_ s: [String: Any]?) -> String {
+        guard let s else { return "State: not running" }
+        if s["opening"] as? Bool == true { return "State: opening the index" }
+        if let d = s["downloading"] as? [String: Any], let done = d["done"] as? Double, let total = d["total"] as? Double, total > 0 {
+            return "State: downloading the model, \(Int(done / total * 100))%"
+        }
+        let busy = (s["busy"] as? [String]) ?? []
+        let indexes = busy.filter { $0 != "memory" }
+        if !indexes.isEmpty { return "State: indexing \(indexes.joined(separator: ", "))" }
+        if !busy.isEmpty { return "State: saving a memory" }
+        return s["sessions"] == nil ? "State: counting the index" : "State: idle"
     }
 
-    static func tokens(_ t: Int) -> String {
-        switch t {
-        case ..<1_000: return "\(t)"
-        case ..<1_000_000: return String(format: t < 10_000 ? "%.1fk" : "%.0fk", Double(t) / 1_000)
-        default: return String(format: "%.1fM", Double(t) / 1_000_000)
-        }
+    /// Whether the pond-cloud add-on sends records from this Mac to a hosted pond. A daemon from before this key
+    /// gives "Local only".
+    static func cloudLine(_ s: [String: Any]?) -> String {
+        guard let at = (s?["cloud"] as? [String: Any])?["last_sync"] as? String,
+              let date = ISO8601DateFormatter.flexible(at) else { return "Storage: local only" }
+        let ago = RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date())
+        return "Storage: local, and cloud (last sync \(ago))"
     }
 
-    static func duration(_ s: Int) -> String {
-        switch s {
-        case ..<60: return "\(s) s"
-        case ..<3_600: return "\(s / 60) min"
-        default: return String(format: "%.1f h", Double(s) / 3_600)
-        }
+    /// The counts of /status, one line for each. A daemon from before a count leaves its line out.
+    static func countLines(_ s: [String: Any]?) -> [String] {
+        let number = NumberFormatter()
+        number.numberStyle = .decimal
+        return [("sessions", "session"), ("thoughts", "thought"), ("memories", "memory"), ("artifacts", "artifact"), ("skills", "skill"), ("repos", "repo")]
+            .compactMap { key, one in
+                guard let n = s?[key] as? Int else { return nil }
+                let many = one == "memory" ? "memories" : one + "s"
+                return "\(number.string(from: n as NSNumber) ?? "\(n)") \(n == 1 ? one : many)"
+            }
+    }
+}
+
+extension ISO8601DateFormatter {
+    /// A time with or without a fraction of a second.
+    static func flexible(_ text: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: text) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: text)
     }
 }
 
@@ -151,22 +169,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let status = Daemon.call("status")
-        menu.addItem(note(Daemon.statusLine(status)))
-        if let busy = status?["busy"] as? [String], !busy.isEmpty {
-            menu.addItem(note("Indexing: \(busy.joined(separator: ", "))"))
-        }
-        // A daemon older than /stats answers "not found": it has no "day", and the menu shows no stats.
-        if status != nil, let stats = Daemon.call("stats"), stats["day"] != nil {
+        menu.addItem(note(Daemon.stateLine(status)))
+        menu.addItem(note(Daemon.cloudLine(status)))
+        let counts = Daemon.countLines(status)
+        if !counts.isEmpty {
             menu.addItem(.separator())
-            menu.addItem(note("Query stats (estimated savings)"))
-            for (key, label) in [("day", "Last day"), ("week", "Last week"), ("month", "Last month")] {
-                menu.addItem(note(Daemon.statsLine(label, stats[key] as? [String: Any])))
-            }
+            counts.forEach { menu.addItem(note($0)) }
         }
         menu.addItem(.separator())
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
-        menu.addItem(.separator())
-        menu.addItem(action("Quit pond Menu", #selector(quit), key: "q"))
+        menu.addItem(action("Quit", #selector(quit), key: "q"))
     }
 
     @objc private func openSettings() {
