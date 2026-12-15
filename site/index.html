@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>pond: search, thoughts and memory for coding agents · MCP server for Mac</title>
-<meta name="description" content="pond is a local MCP server for Claude Code and Codex on a Mac. Agents find code in one search, continue earlier work and recall memories. Free and open source.">
+<meta name="description" content="pond indexes your key documents, memories and agent sessions on your Mac. Agents get context in one search and use fewer tokens. Free and open source.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="keywords" content="pond, pond, pond, pond MCP server, MCP server, Claude Code, Codex, AI coding agents, semantic code search, agent memory, Claude Code memory, thoughts, Mac, Apple silicon">
 <link rel="canonical" href="https://pond.wiki/">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="pond">
 <meta property="og:title" content="pond: search, thoughts and memory for coding agents · MCP server for Mac">
-<meta property="og:description" content="A local MCP server for Claude Code and Codex. Agents search code, documents and agent sessions in one call, continue earlier work as thoughts and recall memories. Free and open source, for Mac.">
+<meta property="og:description" content="pond indexes your key documents, memories and agent sessions. Agents get context in one search, use fewer tokens and find earlier decisions. Free and open source, for Mac.">
 <meta property="og:url" content="https://pond.wiki/">
 <meta property="og:image" content="https://pond.wiki/og.png?v=3">
 <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
 <meta name="twitter:image:alt" content="pond: less grep, more memory. A thought that joins three agent sessions with a pull request, a ticket and a file.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pond: search, thoughts and memory for coding agents · MCP server for Mac">
-<meta name="twitter:description" content="A local MCP server for Claude Code and Codex. Agents search code, documents and agent sessions in one call, continue earlier work as thoughts and recall memories. Free and open source, for Mac.">
+<meta name="twitter:description" content="pond indexes your key documents, memories and agent sessions. Agents get context in one search, use fewer tokens and find earlier decisions. Free and open source, for Mac.">
 <meta name="twitter:image" content="https://pond.wiki/og.png?v=3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23121211'/%3E%3Cpath fill='%23f4f3ee' fill-rule='evenodd' d='M6.39 6.5a2.42 2.42 0 1 0 4.84 0a2.42 2.42 0 1 0-4.84 0ZM6.39 17.5a2.42 2.42 0 1 0 4.84 0a2.42 2.42 0 1 0-4.84 0ZM7.93 8.92a4.84 4.84 0 1 0 9.68 0a4.84 4.84 0 1 0-9.68 0Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,7 +45,7 @@
    "@id": "https://pond.wiki/#app",
    "name": "pond",
    "alternateName": ["pond", "pond", "pond MCP server"],
-   "slogan": "Less grep. More memory.",
+   "slogan": "Less fishing. Fewer tokens.",
    "applicationCategory": "DeveloperApplication",
    "applicationSubCategory": "MCP server",
    "operatingSystem": "macOS 14 or later (Apple Silicon)",
@@ -150,7 +150,8 @@ code,kbd,.mono{font-family:var(--mono);font-size:.88em}
 .hero-in{position:relative;z-index:2;width:100%;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:end;padding:0 var(--gut) clamp(56px,9vh,96px);max-width:1400px;margin:0 auto}
 .hero h1{font-size:clamp(56px,10.5vw,168px);line-height:.9;letter-spacing:-.055em;font-weight:600}
 .hero h1 span{display:block}
-.hero .what{margin-top:clamp(18px,2.4vh,28px);max-width:640px;font-size:clamp(16px,1.35vw,19px);line-height:1.45;color:var(--night-ink-2)}
+.hero .gains{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:clamp(20px,2.8vh,32px)}
+.hero .gains li{height:36px;padding:0 15px;display:inline-flex;align-items:center;border:1px solid var(--night-line);border-radius:999px;font-size:15px;font-weight:500;color:var(--night-ink)}
 .hero .side{padding-bottom:14px;max-width:380px}
 .hero .side p{font-size:clamp(17px,1.5vw,20px);line-height:1.45;color:var(--night-ink-2)}
 .hero .side p b{color:var(--night-ink);font-weight:500}
@@ -448,6 +449,14 @@ sup.dev{font-size:.45em;vertical-align:super;margin-left:.1em;color:var(--c);fon
 .pulse{width:12px;height:12px;border-radius:50%;background:var(--c-owners);box-shadow:0 0 0 0 color-mix(in srgb,var(--c-owners) 60%,transparent);animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}
 @media (max-width:900px){.tiles{grid-template-columns:1fr}}
+.plans .tiles{grid-template-columns:repeat(2,1fr)}
+.plans .tag{display:inline-block;margin-bottom:14px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--c-owners) 14%,transparent);color:var(--c-owners)}
+.plans .tag.soon{background:color-mix(in srgb,var(--c-share) 14%,transparent);color:var(--c-share)}
+.plans .tile h3{font-size:28px;letter-spacing:-.03em}
+.plans .tile ul{list-style:none;margin-top:14px;display:grid;gap:9px}
+.plans .tile li{padding-left:20px;position:relative;color:var(--ink-2);font-size:15.5px;line-height:1.4}
+.plans .tile li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.45}
+@media (max-width:900px){.plans .tiles{grid-template-columns:1fr}}
 
 /* install */
 .get{background:var(--night);color:var(--night-ink);padding:clamp(90px,15vh,170px) 0 clamp(70px,10vh,110px);overflow:hidden;position:relative}
@@ -549,13 +558,18 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <div class="scroll-cue">Scroll</div>
   <div class="hero-in">
     <div class="head">
-      <h1><span>Less grep.</span><span>More memory.</span></h1>
-      <p class="what">pond is a local MCP server for Claude Code and Codex. Your agents find code in one search, continue earlier work and recall what other sessions decided.</p>
+      <h1><span>Less fishing.</span><span>Fewer tokens.</span></h1>
+      <ul class="gains">
+        <li>Context in one cast</li>
+        <li>Faster search</li>
+        <li>Decisions on record</li>
+        <li>Share the pond</li>
+      </ul>
     </div>
     <div class="side">
-      <p><b>pond indexes your code, documents and agent sessions on your Mac.</b> Your agents use fewer tokens, and your work stays together across sessions.</p>
+      <p><b>pond indexes your key documents, memories and agent sessions.</b> Your agent starts with the context.</p>
       <div class="ctas">
-        <a class="btn light" href="#get">Install for Mac</a>
+        <a class="btn light" href="#get">Dive in</a>
         <a class="btn ghost" href="#search">See how</a>
       </div>
       <p class="meta">Free and open source · Apple silicon · macOS 14</p>
@@ -569,11 +583,11 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <div class="say">
       <div class="a">
         <h2>So many sessions.<br><span class="soft">Each one starts empty.</span></h2>
-        <p class="sub">Claude Code and Codex sessions, branches, pull requests, tickets and files. A new session does not know what the last session did.</p>
+        <p class="sub">A new session does not know what the last session did.</p>
       </div>
       <div class="b">
         <h2>One piece of work.<br><span class="soft">One thought.</span></h2>
-        <p class="sub">pond joins the sessions of one piece of work into a thought, with the pull requests, tickets and files that they name.</p>
+        <p class="sub">pond joins the sessions of one piece of work, with its pull requests, tickets and files.</p>
       </div>
     </div>
     <div class="notes" aria-hidden="true"></div>
@@ -614,8 +628,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 <section class="feat band" id="search" style="--c:var(--c-agents)">
   <div class="wrap">
     <div class="num rv"><b>01</b>Search</div>
-    <h2 class="rv">Your agent starts <em>on the right code.</em></h2>
-    <p class="lede rv d1">Your agent asks pond one question over MCP. pond ranks code, documents and past agent sessions by meaning, keywords and exact names. It returns the passages, with file and line. <b>Fewer grep calls, fewer tokens.</b></p>
+    <h2 class="rv">Ten greps.<br><em>Or one cast.</em></h2>
+    <p class="lede rv d1">One question over MCP returns the passages, with file and line. <b>Fewer calls, fewer tokens.</b></p>
     <div class="stage term-pair" id="terms">
       <div class="term rv">
         <div class="lbl">Without pond <span>grep and read</span></div>
@@ -658,7 +672,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <div>
         <div class="num rv"><b>02</b>Thoughts</div>
         <h2 class="rv">Pick up <em>where you left off.</em></h2>
-        <p class="lede rv d1">Ask your agent “where did I leave off?” pond shows your thoughts: <b>your work, joined across agent sessions</b>. Each thought shows what you asked first, where you left off, and the pull requests, tickets and files of the work.</p>
+        <p class="lede rv d1">Ask “where did I leave off?” <b>pond shows your work, joined across agent sessions.</b></p>
       </div>
       <div class="stage" data-scroll data-scroll-end=".55">
         <article class="ccard cl" aria-label="Example: the output of pond thoughts">
@@ -708,9 +722,9 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <div class="sec-hd">
       <div>
         <div class="num rv"><b>03</b>Memory</div>
-        <h2 class="rv">Remember more,<br><em>load less.</em></h2>
+        <h2 class="rv">Decide once.<br><em>Every session knows.</em></h2>
       </div>
-      <p class="lede rv d1">pond indexes and writes your Claude Code memory files. <b>Your agent gets a memory when it applies</b>, not every memory at the start of each session. Each memory links to the sessions that read or changed it.</p>
+      <p class="lede rv d1"><b>Your agent gets a memory or a decision when it applies</b>, not every memory at the start.</p>
     </div>
     <div class="trio">
       <div class="share rv" aria-label="Example: remember writes a memory file">
@@ -758,7 +772,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         <div class="num rv"><b>04</b>Sessions</div>
         <h2 class="rv">Two agents,<br><em>one repo.</em></h2>
       </div>
-      <p class="lede rv d1">You run more than one agent session in a repo. <b>Each session sees what the others do</b>, with no action from the agent. pond reads it from the session transcripts and adds it to the prompt and to the result of a file edit.</p>
+      <p class="lede rv d1"><b>Each session sees what the others do</b>, with no action from the agent.</p>
     </div>
     <div class="trio">
       <div class="share rv" aria-label="Example: the other sessions that are active in the repo">
@@ -806,7 +820,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         <h2 class="rv">Quiet,<br><em>and measured.</em></h2>
       </div>
       <div>
-        <p class="lede rv d1">The menu bar item shows the status, the query stats and the settings. <b>pond shows no notifications.</b> The query stats give the queries of the last day, week and month, with the tokens and time that they saved and spent.</p>
+        <p class="lede rv d1"><b>The menu shows the tokens and time that pond saved.</b> It shows no notifications.</p>
         <p class="devnote rv d1">The savings are estimates, from a model of grep hunts in agent transcripts.</p>
       </div>
     </div>
@@ -858,12 +872,43 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   </div>
 </section>
 
+<!-- FREE AND CLOUD -->
+<section class="also plans" id="plans">
+  <div class="wrap">
+    <h2 class="rv">Free on your Mac.<br>Shared in the cloud.</h2>
+    <div class="tiles">
+      <div class="tile rv">
+        <span class="tag">Open source · free</span>
+        <h3>pond</h3>
+        <ul>
+          <li>Index of your code, documents, memories and agent sessions</li>
+          <li>Search, thoughts, memory and decisions over MCP</li>
+          <li>Parallel sessions stay coordinated</li>
+          <li>All data stays on your Mac, with no account</li>
+          <li><code>pond export</code> writes what you share to a file</li>
+        </ul>
+      </div>
+      <div class="tile rv d1">
+        <span class="tag soon">Coming soon</span>
+        <h3>pond cloud</h3>
+        <ul>
+          <li>Your sessions and memories in one Library, private first</li>
+          <li>Share with your team</li>
+          <li>Decisions and the thoughts behind them, for people and agents</li>
+          <li>The same content in a web page and over MCP</li>
+          <li>Your code is not uploaded</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- INSTALL -->
 <section class="get" id="get">
   <svg class="ghost-mark" aria-hidden="true"><use href="#mark"/></svg>
   <div class="wrap">
     <h2 class="rv">Get<br>pond.</h2>
-    <p class="lede rv d1">Free and open source. One command installs the app and runs <code>pond install</code>. It adds the MCP server and the four skills to Claude Code and Codex. It also adds a memory block to <code>~/.claude/CLAUDE.md</code> and the prompt hook in shadow mode.</p>
+    <p class="lede rv d1">Free and open source. One command installs the app and adds pond to Claude Code and Codex.</p>
     <div class="steps">
       <div class="step rv">
         <h3>1. Install the app <span>in Terminal</span></h3>
