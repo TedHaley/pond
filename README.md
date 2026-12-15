@@ -6,8 +6,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pond.wiki)
 
-pond makes your coding agents faster and makes them use fewer tokens, and it keeps your work together across
-agent sessions as thoughts.
+pond is a context engineering tool for coding agents. It makes your agents faster and makes them use fewer
+tokens, and it keeps your work together across agent sessions as thoughts. It works with any agent that
+connects over MCP.
 
 It has four parts:
 

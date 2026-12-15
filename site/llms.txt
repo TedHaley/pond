@@ -1,6 +1,6 @@
 # pond
 
-> pond is a local MCP server and menu bar app for Claude Code and Codex. It makes coding agents faster and makes them use fewer tokens, and it keeps work together across agent sessions as thoughts. It indexes code, documents and agent sessions on the Mac. Agents find code in one search instead of chains of grep. pond indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. It is free and open source (MIT license). This file describes version 0.22.
+> pond is a context engineering tool: a local MCP server and menu bar app for coding agents, such as Claude Code and Codex. Any other MCP client can connect. It makes coding agents faster and makes them use fewer tokens, and it keeps work together across agent sessions as thoughts. It indexes code, documents and agent sessions on the Mac. Agents find code in one search instead of chains of grep. pond indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. It is free and open source (MIT license). This file describes version 0.22.
 
 pond needs a Mac with Apple silicon and macOS 14 or later.
 
