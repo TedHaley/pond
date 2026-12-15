@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>pond: search, thoughts and memory for coding agents · MCP server for Mac</title>
-<meta name="description" content="pond indexes your key documents, memories and agent sessions on your Mac. Agents get context in one search and use fewer tokens. Free and open source.">
+<title>pond: context engineering for coding agents · MCP server for Mac</title>
+<meta name="description" content="pond is a context engineering tool for coding agents. It indexes your key documents, memories and agent sessions on your Mac. Free and open source.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="keywords" content="pond, pond, pond, pond MCP server, MCP server, Claude Code, Codex, AI coding agents, semantic code search, agent memory, Claude Code memory, thoughts, Mac, Apple silicon">
 <link rel="canonical" href="https://pond.wiki/">
 <meta name="theme-color" content="#121211">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="pond">
-<meta property="og:title" content="pond: search, thoughts and memory for coding agents · MCP server for Mac">
-<meta property="og:description" content="pond indexes your key documents, memories and agent sessions. Agents get context in one search, use fewer tokens and find earlier decisions. Free and open source, for Mac.">
+<meta property="og:title" content="pond: context engineering for coding agents · MCP server for Mac">
+<meta property="og:description" content="pond is a context engineering tool for coding agents. It indexes your key documents, memories and agent sessions. Agents get context in one search and use fewer tokens. Free and open source, for Mac.">
 <meta property="og:url" content="https://pond.wiki/">
 <meta property="og:image" content="https://pond.wiki/og.png?v=3">
 <meta property="og:image:width" content="1200">
@@ -20,8 +20,8 @@
 <meta property="og:image:alt" content="pond: less grep, more memory. A thought that joins three agent sessions with a pull request, a ticket and a file.">
 <meta name="twitter:image:alt" content="pond: less grep, more memory. A thought that joins three agent sessions with a pull request, a ticket and a file.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="pond: search, thoughts and memory for coding agents · MCP server for Mac">
-<meta name="twitter:description" content="pond indexes your key documents, memories and agent sessions. Agents get context in one search, use fewer tokens and find earlier decisions. Free and open source, for Mac.">
+<meta name="twitter:title" content="pond: context engineering for coding agents · MCP server for Mac">
+<meta name="twitter:description" content="pond is a context engineering tool for coding agents. It indexes your key documents, memories and agent sessions. Agents get context in one search and use fewer tokens. Free and open source, for Mac.">
 <meta name="twitter:image" content="https://pond.wiki/og.png?v=3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23121211'/%3E%3Cpath fill='%23f4f3ee' fill-rule='evenodd' d='M6.39 6.5a2.42 2.42 0 1 0 4.84 0a2.42 2.42 0 1 0-4.84 0ZM6.39 17.5a2.42 2.42 0 1 0 4.84 0a2.42 2.42 0 1 0-4.84 0ZM7.93 8.92a4.84 4.84 0 1 0 9.68 0a4.84 4.84 0 1 0-9.68 0Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,12 +45,12 @@
    "@id": "https://pond.wiki/#app",
    "name": "pond",
    "alternateName": ["pond", "pond", "pond MCP server"],
-   "slogan": "Less fishing. Fewer tokens.",
+   "slogan": "Less fishing. More finding.",
    "applicationCategory": "DeveloperApplication",
    "applicationSubCategory": "MCP server",
    "operatingSystem": "macOS 14 or later (Apple Silicon)",
    "softwareVersion": "0.22.0",
-   "description": "pond is a local MCP server and menu bar app for Claude Code and Codex on a Mac with Apple silicon. It indexes code, documents and agent sessions. Agents find code in one search instead of chains of grep. pond joins the agent sessions of one piece of work into a thought, with its pull requests, tickets and files. It indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. Free and open source.",
+   "description": "pond is a context engineering tool: a local MCP server and menu bar app for coding agents, such as Claude Code and Codex, on a Mac with Apple silicon. It indexes code, documents and agent sessions. Agents find code in one search instead of chains of grep. pond joins the agent sessions of one piece of work into a thought, with its pull requests, tickets and files. It indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. Free and open source.",
    "keywords": "MCP server, Claude Code, Codex, AI coding agents, semantic code search, agent memory, Claude Code memory, thoughts, local, open source",
    "featureList": [
     "Search for agents: code, documents and past agent sessions in one MCP call, by meaning, keywords and exact names",
@@ -150,8 +150,6 @@ code,kbd,.mono{font-family:var(--mono);font-size:.88em}
 .hero-in{position:relative;z-index:2;width:100%;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:end;padding:0 var(--gut) clamp(56px,9vh,96px);max-width:1400px;margin:0 auto}
 .hero h1{font-size:clamp(56px,10.5vw,168px);line-height:.9;letter-spacing:-.055em;font-weight:600}
 .hero h1 span{display:block}
-.hero .gains{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:clamp(20px,2.8vh,32px)}
-.hero .gains li{height:36px;padding:0 15px;display:inline-flex;align-items:center;border:1px solid var(--night-line);border-radius:999px;font-size:15px;font-weight:500;color:var(--night-ink)}
 .hero .side{padding-bottom:14px;max-width:380px}
 .hero .side p{font-size:clamp(17px,1.5vw,20px);line-height:1.45;color:var(--night-ink-2)}
 .hero .side p b{color:var(--night-ink);font-weight:500}
@@ -558,16 +556,10 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <div class="scroll-cue">Scroll</div>
   <div class="hero-in">
     <div class="head">
-      <h1><span>Less fishing.</span><span>Fewer tokens.</span></h1>
-      <ul class="gains">
-        <li>Context in one cast</li>
-        <li>Faster search</li>
-        <li>Decisions on record</li>
-        <li>Share the pond</li>
-      </ul>
+      <h1><span>Less fishing.</span><span>More finding.</span></h1>
     </div>
     <div class="side">
-      <p><b>pond indexes your key documents, memories and agent sessions.</b> Your agent starts with the context.</p>
+      <p><b>pond is a context engineering tool.</b> It indexes your key documents, memories and agent sessions, so your agent starts with the context.</p>
       <div class="ctas">
         <a class="btn light" href="#get">Dive in</a>
         <a class="btn ghost" href="#search">See how</a>
@@ -883,6 +875,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         <ul>
           <li>Index of your code, documents, memories and agent sessions</li>
           <li>Search, thoughts, memory and decisions over MCP</li>
+          <li>Works with any agent that connects over MCP</li>
           <li>Parallel sessions stay coordinated</li>
           <li>All data stays on your Mac, with no account</li>
           <li><code>pond export</code> writes what you share to a file</li>
@@ -908,7 +901,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <svg class="ghost-mark" aria-hidden="true"><use href="#mark"/></svg>
   <div class="wrap">
     <h2 class="rv">Get<br>pond.</h2>
-    <p class="lede rv d1">Free and open source. One command installs the app and adds pond to Claude Code and Codex.</p>
+    <p class="lede rv d1">Free and open source. One command installs the app and sets up Claude Code and Codex. Any other MCP client can connect.</p>
     <div class="steps">
       <div class="step rv">
         <h3>1. Install the app <span>in Terminal</span></h3>
