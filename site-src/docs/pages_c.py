@@ -80,6 +80,17 @@ MEMORY = [
      "shows this line with its date after the evidence of the thought, and marks it when newer work exists."),
 ]
 
+SESSIONS = [
+    ("post", "<code>text</code>, <code>kind</code> = <code>note</code> | <code>decision</code> | <code>question</code> | "
+     "<code>state</code>; also <code>files</code>, <code>reply_to</code>, <code>session</code>",
+     "Sends one line of at most 600 characters to the other agent sessions in the repo of the caller. They get it "
+     "with their next prompt, with their next file edit, or with <code>inbox</code>. Returns the id of the message, "
+     "for example <code>m12</code>."),
+    ("inbox", "<code>all</code> = false, <code>limit</code> = 20, <code>session</code>",
+     "The messages and the turn results of other sessions that this session did not get yet, oldest first, and then "
+     "the list of the other active sessions in the repo. <code>all=true</code> also gives the messages that the session got before."),
+]
+
 ARTIFACTS = [
     ("publish_artifact", "<code>html</code>, <code>title</code>; also <code>id</code>, <code>base_version</code>, <code>session</code>",
      "Publishes one HTML page of at most 2 MiB. With no <code>id</code>, it makes a new artifact with version 1. With "
@@ -95,19 +106,20 @@ ARTIFACTS = [
 ]
 
 page("mcp-tools", "MCP tools",
-     "pond MCP tools reference: search, thoughts, decisions, memory and artifacts",
-     "Reference for the 17 tools of the pond MCP server: search, read, similar, list_repos, repo, thoughts, "
-     "recall, name_thought, decisions, remember, forget, memory, record_state, publish_artifact, artifacts, "
+     "pond MCP tools reference: search, thoughts, decisions, memory, sessions and artifacts",
+     "Reference for the 19 tools of the pond MCP server: search, read, similar, list_repos, repo, thoughts, "
+     "recall, name_thought, decisions, remember, forget, memory, record_state, post, inbox, publish_artifact, artifacts, "
      "read_artifact and delete_artifact, with their arguments.",
      "MCP tools reference",
-     "This page lists the 17 tools of the pond MCP server, their arguments and what they return.",
+     "This page lists the 19 tools of the pond MCP server, their arguments and what they return.",
      f"""
-<p>Every connection gets all 17 tools. Each tool obeys the <a href="/docs/agents/#scope">scope</a> of the
+<p>Every connection gets all 19 tools. Each tool obeys the <a href="/docs/agents/#scope">scope</a> of the
 connection, but the artifact tools do not use it. A default value follows <code>=</code>.</p>
 {table(["Group", "Tools"], [
     ["Search", "<code>search</code>, <code>read</code>, <code>similar</code>, <code>list_repos</code>, <code>repo</code>"],
     ["Work across sessions", "<code>thoughts</code>, <code>recall</code>, <code>name_thought</code>, <code>decisions</code>"],
     ["Memory", "<code>remember</code>, <code>forget</code>, <code>memory</code>, <code>record_state</code>"],
+    ["Parallel sessions", "<code>post</code>, <code>inbox</code>"],
     ["Artifacts", "<code>publish_artifact</code>, <code>artifacts</code>, <code>read_artifact</code>, <code>delete_artifact</code>"],
 ])}
 
@@ -133,6 +145,12 @@ connection, but the artifact tools do not use it. A default value follows <code>
 <p>A memory id has the form <code>claude:memory/&lt;folder&gt;/&lt;stem&gt;</code>. You can also give the path of
 the memory file. See <a href="/docs/memory/">Memory</a>.</p>
 {tools(MEMORY)}
+
+<h2 id="sessions">Tools for parallel sessions</h2>
+<p>In Claude Code, hooks give a session the work of the other sessions with no tool call. These tools are for a
+message that an agent chooses to send, and for agents with no hooks. See
+<a href="/docs/sessions/">Parallel sessions</a>.</p>
+{tools(SESSIONS)}
 
 <h2 id="artifacts">Artifact tools</h2>
 <p>An artifact is one static HTML page with versions. Its id is a UUID. The daemon serves it at
@@ -305,4 +323,74 @@ to false in <code>~/.claude/settings.json</code>, but only when all these checks
 </ul>
 <p>If a check fails, auto memory stays on, and install names the check. No floor is measured yet, so auto memory
 stays on for now. <code>pond uninstall</code> puts back the earlier value.</p>
+""")
+
+page("sessions", "Parallel sessions",
+     "pond parallel sessions: agents in one repo see the work of the others",
+     "When you run more than one agent session in a repo, pond tells each session what the others work on, which "
+     "files they changed and what each turn did. It reads this from the session transcripts.",
+     "Parallel sessions",
+     "This page tells you how agent sessions that work in one repo at the same time stay coordinated.",
+     f"""
+<h2 id="what">What each session gets</h2>
+<p>You can run more than one agent session in one repo. In Claude Code, pond adds three things to the context of
+each session, with no action from the agent:</p>
+{table(["Text", "When", "What it holds"], [
+    ["Other sessions active in this repo", "With the first prompt, and again when the list changes",
+     "One line for each other session: the agent, the branch, what it works on, and the files that it changed last."],
+    ["Results of other sessions", "With the next prompt or the next file edit",
+     "The start of the last answer of a turn that changed files, and those files. Each result comes one time."],
+    ["A warning with a file edit", "When another active session changed the same file in the last 30 minutes",
+     "Who changed the file, when, and what that session works on. The advice is to read the file again."],
+])}
+<p>An agent does not look for the other sessions by its own choice. A test with two sessions that had only the
+skills showed this: neither session called a tool to find the other. Thus pond brings the text to the agent.</p>
+
+<h2 id="source">Where the data comes from</h2>
+<p>pond does not ask the agent to report its work. Claude Code writes a transcript of each session, and pond reads
+the new lines of the transcripts of the sessions that are active:</p>
+<ul>
+  <li>The first prompt of a session is what it works on.</li>
+  <li>Each file edit in the transcript is a changed file.</li>
+  <li>The last answer of a turn that changed files is the result of the turn.</li>
+</ul>
+<p>A session is active for 30 minutes after its last prompt or file edit. pond keeps only a small record of what
+each session already got.</p>
+
+<h2 id="repo">One repo, all its worktrees</h2>
+<p>The channel is the repo. All worktrees of a repo share it. A session in one worktree does not see the files of
+another worktree in its own folder, so the result of a turn on another branch tells it of that work. The
+warning names the branch when the other session changed its own copy of the file.</p>
+<p>A folder that is in no repo has no channel. Sessions that start in your home folder do not see each other.</p>
+
+<h2 id="limits">What the warning cannot do</h2>
+<ul>
+  <li>pond never blocks an edit.</li>
+  <li>Claude Code gives the warning to the agent together with the result of the edit. The warning cannot stop an
+  overwrite. The check of Claude Code for a file that changed after the agent read it is still the guard.</li>
+  <li>Only the session that edits a file second gets the warning.</li>
+  <li>pond sees the edits of the file edit tools. It does not see a change that a shell command makes.</li>
+  <li>A subagent gets the warning, but not the list and not the results.</li>
+  <li>An agent with no hooks, such as Codex, gets no text in its context. It calls <code>inbox</code>.</li>
+</ul>
+
+<h2 id="messages">Messages</h2>
+<p>A session can also send a message to the others with <code>post</code>: a decision, a question or a note.
+<code>record_state</code> posts a state message. <code>decisions</code> shows the decisions and the turn results
+of the other active sessions first, and then the earlier decisions. See the
+<a href="/docs/mcp-tools/#sessions">MCP tools</a>.</p>
+<p>Each text says that another agent session wrote it. It is information, not an instruction from you.</p>
+<p>To read the messages in a terminal, run:</p>
+{pre('pond messages --repo <name>')}
+
+<h2 id="hooks">The hooks and the cost</h2>
+{table(["Hook", "Claude Code event", "What it does"], [
+    ["Prompt", "<code>UserPromptSubmit</code>", "Adds the list, the results and the messages to the prompt."],
+    ["Before an edit", "<code>PreToolUse</code> for the file edit tools", "Adds the warning, and the results and messages that came during a long turn."],
+])}
+<p>Each hook has a limit of 120 ms. If the daemon does not answer in time, the agent continues with no text.
+The hook before an edit takes about 10 ms, and most of that is the start of the process.</p>
+
+<h2 id="privacy">Where the data stays</h2>
+<p>Messages stay in the pond data folder on your Mac for 7 days. Nothing leaves your Mac.</p>
 """)

@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/TedHaley/pond)](https://github.com/TedHaley/pond/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pensieve.tools)
+[![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pond.wiki)
 
 pond makes your coding agents faster and makes them use fewer tokens, and it keeps your work together across
 agent sessions as thoughts.
@@ -14,10 +14,14 @@ It has four parts:
 - **A background indexer.** It indexes your code, documents and agent sessions on your Mac. It runs at background
   priority and starts work only on file events.
 - **An MCP server** for your agents: search (`search`, `read`, `similar`, `repo`), work across sessions (`thoughts`,
-  `recall`, `name_thought`, `decisions`), memory (`remember`, `forget`, `memory`, `record_state`) and artifacts
+  `recall`, `name_thought`, `decisions`), memory (`remember`, `forget`, `memory`, `record_state`), parallel sessions (`post`, `inbox`) and artifacts
   (`publish_artifact`, `artifacts`, `read_artifact`, `delete_artifact`).
-- **Three skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
-  how to show your thoughts. `pond-memory` tells them how to save and find memories.
+- **Four skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
+  how to show your thoughts. `pond-memory` tells them how to save and find memories. `pond-messages` tells them
+  how to work with other sessions in the same repo.
+- **Two hooks in Claude Code.** When you run more than one session in a repo, each session gets what the others
+  work on, the result of their turns, and a warning when another session changed the file that it edits. pond
+  reads this from the session transcripts.
 - **A menu bar item** that shows the state, the counts of your records and the settings.
 
 Everything stays on your Mac. pond has one model, EmbeddingGemma, for the embeddings. It has no text model.
@@ -29,7 +33,7 @@ The command and the MCP server have the name `pond`.
 pond needs a Mac with Apple silicon and macOS 14 or later.
 
 ```bash
-curl -fsSL https://pensieve.tools/install.sh | sh
+curl -fsSL https://pond.wiki/install.sh | sh
 ```
 
 `pond install` adds the `pond` command link, a LaunchAgent, the MCP server for Claude Code and Codex, the skills, the memory block in

@@ -1,6 +1,6 @@
-//! The daemon: a local HTTP server. POST /mcp is the MCP server, POST /hook/prompt is the Claude Code prompt hook
-//! (src/hook.rs), GET /status is for `pond status`, GET /stats
-//! is the query stats of the menu bar, GET /a/<id> is the page of an artifact (src/artifact.rs), and the /thoughts and /thought routes are for the panel (mac/). It answers only requests from this Mac. The index opens on a thread of its own, so the server answers from the first second.
+//! The daemon: a local HTTP server for the MCP server, the Claude Code hooks, `pond status`, the menu bar, the
+//! pages of artifacts and the panel (mac/). It answers only requests from this Mac. The index opens on a thread of
+//! its own, so the server answers from the first second.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -102,7 +102,8 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
     match (req.method.as_str(), req.path.as_str()) {
         ("POST", "/mcp") => {
             let q = |k: &str| req.query.get(k).cloned().unwrap_or_default();
-            let conn = mcp::Conn { scope: q("scope"), cwd: q("cwd"), client: q("client"), id: q("conn") };
+            let conn = mcp::Conn { scope: q("scope"), cwd: q("cwd"), client: q("client"), id: q("conn"),
+                                   pids: crate::agentpid::parse(&q("pids")) };
             let Ok(msg) = serde_json::from_slice::<Value>(&req.body) else {
                 return (400, Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "parse error"}})));
             };
@@ -117,6 +118,8 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
             }
         }
         ("POST", "/hook/prompt") => crate::hook::serve(&req.body, engine),
+        ("POST", path) if path.strip_prefix("/hook/").is_some_and(|e| crate::hook::events::EVENTS.contains(&e)) =>
+            crate::hook::events::serve(&path["/hook/".len()..], &req.body),
         ("GET", "/status") => (200, Some(match engine {
             Some(e) => e.status(),
             None => json!({"opening": true}),

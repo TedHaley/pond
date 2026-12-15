@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Install pond on a Mac: the MCP server for Claude Code and Codex</title>
 <meta name="description" content="Install pond with one command on a Mac with Apple silicon and macOS 14. What pond install changes, how to update, and how to uninstall.">
-<link rel="canonical" href="https://pensieve.tools/docs/install/">
+<link rel="canonical" href="https://pond.wiki/docs/install/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
@@ -13,15 +13,15 @@
 <meta property="og:site_name" content="pond">
 <meta property="og:title" content="Install pond on a Mac: the MCP server for Claude Code and Codex">
 <meta property="og:description" content="Install pond with one command on a Mac with Apple silicon and macOS 14. What pond install changes, how to update, and how to uninstall.">
-<meta property="og:url" content="https://pensieve.tools/docs/install/">
-<meta property="og:image" content="https://pensieve.tools/og.png?v=2">
+<meta property="og:url" content="https://pond.wiki/docs/install/">
+<meta property="og:image" content="https://pond.wiki/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/docs/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Install pond","description":"Install pond with one command on a Mac with Apple silicon and macOS 14. What pond install changes, how to update, and how to uninstall.","url":"https://pensieve.tools/docs/install/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Install pond","description":"Install pond with one command on a Mac with Apple silicon and macOS 14. What pond install changes, how to update, and how to uninstall.","url":"https://pond.wiki/docs/install/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,7 +36,7 @@
   </nav>
 </header>
 <div class="layout">
-<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/" aria-current="page">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/" aria-current="page">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/sessions/">Parallel sessions</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
 <main>
 <p class="crumb">Docs</p>
 <h1>Install pond</h1>
@@ -53,7 +53,7 @@
 <ol>
   <li>Open Terminal.</li>
   <li>Run the install script:
-<pre><code>curl -fsSL https://pensieve.tools/install.sh | sh</code></pre></li>
+<pre><code>curl -fsSL https://pond.wiki/install.sh | sh</code></pre></li>
   <li>Start a new Claude Code or Codex session. An agent loads its MCP servers when it starts, so a session that is open now does not have the tools.</li>
 </ol>
 <p>The script downloads the latest <code>Pond.dmg</code> from GitHub Releases. It copies the app to
@@ -76,7 +76,7 @@ sh mac/build.sh                    <span class="c"># builds mac/build/Pond.app</
 target/release/pond install</code></pre>
 
 <h2 id="what-install-does">What <code>pond install</code> changes</h2>
-<div class="tbl"><table><thead><tr><th>Change</th><th>Where</th></tr></thead><tbody><tr><td>Copies the program</td><td><code>~/.pond/bin/pond</code>. The LaunchAgent and the agents run this copy.</td></tr><tr><td>Links the command, so that a terminal finds <code>pond</code></td><td>The first of <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code> and <code>~/.local/bin</code> that you can write to. Install prints the folder.</td></tr><tr><td>Adds a LaunchAgent that starts the daemon at login</td><td><code>~/Library/LaunchAgents/wiki.pond.plist</code></td></tr><tr><td>Adds the MCP server for Claude Code</td><td><code>~/.claude.json</code>, through <code>claude mcp add --scope user</code></td></tr><tr><td>Adds the MCP server for Codex</td><td><code>~/.codex/config.toml</code>, between <code># pond:start</code> and <code># pond:end</code></td></tr><tr><td>Adds the three skills</td><td><code>~/.agents/skills</code>, with links in <code>~/.claude/skills</code> and <code>~/.codex/skills</code></td></tr><tr><td>Adds a memory block</td><td><code>~/.claude/CLAUDE.md</code>, between <code>&lt;!-- pond:memory:start --&gt;</code> markers</td></tr><tr><td>Adds the prompt hook in shadow mode</td><td><code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code></td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Change</th><th>Where</th></tr></thead><tbody><tr><td>Copies the program</td><td><code>~/.pond/bin/pond</code>. The LaunchAgent and the agents run this copy.</td></tr><tr><td>Links the command, so that a terminal finds <code>pond</code></td><td>The first of <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code> and <code>~/.local/bin</code> that you can write to. Install prints the folder.</td></tr><tr><td>Adds a LaunchAgent that starts the daemon at login</td><td><code>~/Library/LaunchAgents/wiki.pond.plist</code></td></tr><tr><td>Adds the MCP server for Claude Code</td><td><code>~/.claude.json</code>, through <code>claude mcp add --scope user</code></td></tr><tr><td>Adds the MCP server for Codex</td><td><code>~/.codex/config.toml</code>, between <code># pond:start</code> and <code># pond:end</code></td></tr><tr><td>Adds the four skills</td><td><code>~/.agents/skills</code>, with links in <code>~/.claude/skills</code> and <code>~/.codex/skills</code></td></tr><tr><td>Adds a memory block</td><td><code>~/.claude/CLAUDE.md</code>, between <code>&lt;!-- pond:memory:start --&gt;</code> markers</td></tr><tr><td>Adds the prompt hook in shadow mode</td><td><code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code></td></tr></tbody></table></div>
 <ul>
   <li>Install skips an agent that is not installed.</li>
   <li>Install does not change an MCP server or a skill named <code>pond</code> that it did not add. It stops with an error that tells you what to remove.</li>
@@ -98,7 +98,7 @@ Install does not change your shell files.</p></div>
 
 <h2 id="update">Update</h2>
 <p>pond does not look for updates. To update, run the install script again:</p>
-<pre><code>curl -fsSL https://pensieve.tools/install.sh | sh</code></pre>
+<pre><code>curl -fsSL https://pond.wiki/install.sh | sh</code></pre>
 <p>The script quits the app, replaces it, and runs <code>pond install</code> again. Install copies the new
 program and starts the daemon again. If you use the disk image, drag the new app to Applications. Then click
 <strong>Install for Claude Code and Codex…</strong> again.</p>

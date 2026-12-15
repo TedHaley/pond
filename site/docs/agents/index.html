@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>pond for Claude Code, Codex and other MCP clients</title>
 <meta name="description" content="What pond install adds to Claude Code and Codex: the MCP server, the skills, the memory block and the prompt hook. How to connect other MCP clients over stdio or HTTP, and how scopes work.">
-<link rel="canonical" href="https://pensieve.tools/docs/agents/">
+<link rel="canonical" href="https://pond.wiki/docs/agents/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
@@ -13,15 +13,15 @@
 <meta property="og:site_name" content="pond">
 <meta property="og:title" content="pond for Claude Code, Codex and other MCP clients">
 <meta property="og:description" content="What pond install adds to Claude Code and Codex: the MCP server, the skills, the memory block and the prompt hook. How to connect other MCP clients over stdio or HTTP, and how scopes work.">
-<meta property="og:url" content="https://pensieve.tools/docs/agents/">
-<meta property="og:image" content="https://pensieve.tools/og.png?v=2">
+<meta property="og:url" content="https://pond.wiki/docs/agents/">
+<meta property="og:image" content="https://pond.wiki/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/docs/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agents","description":"What pond install adds to Claude Code and Codex: the MCP server, the skills, the memory block and the prompt hook. How to connect other MCP clients over stdio or HTTP, and how scopes work.","url":"https://pensieve.tools/docs/agents/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agents","description":"What pond install adds to Claude Code and Codex: the MCP server, the skills, the memory block and the prompt hook. How to connect other MCP clients over stdio or HTTP, and how scopes work.","url":"https://pond.wiki/docs/agents/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,7 +36,7 @@
   </nav>
 </header>
 <div class="layout">
-<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/" aria-current="page">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/" aria-current="page">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/sessions/">Parallel sessions</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
 <main>
 <p class="crumb">Docs</p>
 <h1>Agents</h1>
@@ -46,12 +46,12 @@ each open session after install, because an agent loads its MCP servers when it 
 clients manually.</p>
 
 <h2 id="claude-code">Claude Code</h2>
-<div class="tbl"><table><thead><tr><th>Part</th><th>Where</th><th>What it does</th></tr></thead><tbody><tr><td>MCP server</td><td><code>~/.claude.json</code>, through <code>claude mcp add --scope user</code></td><td>Gives Claude Code the 17 tools in every project. Claude Code shows them as <code>mcp__pond__search</code>, <code>mcp__pond__read</code> and more.</td></tr><tr><td>Skills</td><td><code>~/.agents/skills</code>, with a link in <code>~/.claude/skills</code></td><td><code>pond-search</code>, <code>pond-thoughts</code> and <code>pond-memory</code>.</td></tr><tr><td>Memory block</td><td><code>~/.claude/CLAUDE.md</code></td><td>Tells Claude to call <code>memory</code> at the start of a task, to save with <code>remember</code>, and to call <code>record_state</code> when it stops.</td></tr><tr><td>Prompt hook</td><td><code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code></td><td>Finds memories that can apply to a prompt. It starts in shadow mode and shows nothing (see <a href="/docs/memory/#prompt-hook">The prompt hook</a>).</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Part</th><th>Where</th><th>What it does</th></tr></thead><tbody><tr><td>MCP server</td><td><code>~/.claude.json</code>, through <code>claude mcp add --scope user</code></td><td>Gives Claude Code the 19 tools in every project. Claude Code shows them as <code>mcp__pond__search</code>, <code>mcp__pond__read</code> and more.</td></tr><tr><td>Skills</td><td><code>~/.agents/skills</code>, with a link in <code>~/.claude/skills</code></td><td><code>pond-search</code>, <code>pond-thoughts</code>, <code>pond-memory</code> and <code>pond-messages</code>.</td></tr><tr><td>Memory block</td><td><code>~/.claude/CLAUDE.md</code></td><td>Tells Claude to call <code>memory</code> at the start of a task, to save with <code>remember</code>, and to call <code>record_state</code> when it stops.</td></tr><tr><td>Prompt hook</td><td><code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code></td><td>Finds memories that can apply to a prompt. It starts in shadow mode and shows nothing (see <a href="/docs/memory/#prompt-hook">The prompt hook</a>). It also adds the work of the other sessions in the repo.</td></tr><tr><td>Edit hook</td><td><code>PreToolUse</code> in <code>~/.claude/settings.json</code></td><td>Warns when another active session changed the same file (see <a href="/docs/sessions/">Parallel sessions</a>).</td></tr></tbody></table></div>
 <p>Install uses the <code>claude</code> command to add the MCP server. If the command is not found, install skips
 the MCP server for Claude Code.</p>
 
 <h2 id="codex">Codex</h2>
-<div class="tbl"><table><thead><tr><th>Part</th><th>Where</th><th>What it does</th></tr></thead><tbody><tr><td>MCP server</td><td><code>~/.codex/config.toml</code></td><td>Gives Codex the 17 tools.</td></tr><tr><td>Skills</td><td><code>~/.agents/skills</code>, with a link in <code>~/.codex/skills</code></td><td>The same three skills.</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Part</th><th>Where</th><th>What it does</th></tr></thead><tbody><tr><td>MCP server</td><td><code>~/.codex/config.toml</code></td><td>Gives Codex the 19 tools.</td></tr><tr><td>Skills</td><td><code>~/.agents/skills</code>, with a link in <code>~/.codex/skills</code></td><td>The same four skills.</td></tr></tbody></table></div>
 <p>Install writes its entry between two marker lines. When uninstall removes the entry, the rest of the file stays
 the same.</p>
 <pre><code><span class="c"># pond:start</span>
@@ -66,7 +66,7 @@ so <code>search</code>, <code>thoughts</code> and <code>decisions</code> also fi
 <ul>
   <li>The MCP server sends short instructions when an agent connects. They tell the agent to search before grep, to call <code>recall</code> for a <code>pond://</code> link, and to call <code>decisions</code> before it recommends a design.</li>
   <li>The description of each tool says when to call it.</li>
-  <li>The three skills give the details. Agents that read <code>~/.agents/skills</code> also get them.</li>
+  <li>The four skills give the details. Agents that read <code>~/.agents/skills</code> also get them.</li>
 </ul>
 
 <h2 id="other-clients">Other MCP clients</h2>

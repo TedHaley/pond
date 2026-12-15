@@ -257,7 +257,7 @@ nothing to the agent until the agent calls a tool.</p>
 shadow mode, which install sets, it adds nothing.</p>
 
 <h2 id="site">This website</h2>
-<p>pensieve.tools counts page views with <a href="https://www.goatcounter.com/">GoatCounter</a>, which sets no
+<p>pond.wiki counts page views with <a href="https://www.goatcounter.com/">GoatCounter</a>, which sets no
 cookies. The app does not use it.</p>
 """)
 

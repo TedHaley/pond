@@ -378,7 +378,7 @@ impl Engine {
             "model": MODEL,
             "in_use": {"files": self.ix.files_in_use_count().0, "folders": self.ix.files_in_use_count().1},
             "busy": *self.busy.lock().unwrap_or_else(|e| e.into_inner()),
-            "cloud": {"last_sync": crate::cloud::last_sync(&store::home())},
+            "cloud": crate::cloud::status(&store::home()),
         });
         if let Some((_, Value::Object(counts))) = &*self.counts.lock().unwrap_or_else(|e| e.into_inner()) {
             out.as_object_mut().expect("object").extend(counts.clone());

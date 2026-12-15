@@ -45,15 +45,16 @@ memories of your agents.</p>
 <div class="cards">
   <a href="/docs/install/"><b><i style="--c:var(--ink)"></i>Install</b><span>One command. It sets up Claude Code and Codex.</span></a>
   <a href="/docs/agents/"><b><i style="--c:var(--c-agents)"></i>Agents</b><span>What install adds to Claude Code and Codex, and how to connect other MCP clients.</span></a>
-  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 17 tools, their arguments and what they return.</span></a>
+  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 19 tools, their arguments and what they return.</span></a>
   <a href="/docs/memory/"><b><i style="--c:var(--c-owners)"></i>Memory</b><span>How pond saves, finds and forgets the memories of your agents.</span></a>
 </div>
 
 <h2 id="parts">The four parts</h2>
 {table(["Part", "What it does"], [
     ["Background indexer", "Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority."],
-    ["MCP server", "Gives your agents 17 tools: search, thoughts across sessions, earlier decisions, memory and artifacts."],
-    ["Three skills", "<code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories."],
+    ["MCP server", "Gives your agents 19 tools: search, thoughts across sessions, earlier decisions, memory, messages between sessions and artifacts."],
+    ["Four skills", "<code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories. <code>pond-messages</code> tells them how to work with other sessions in the same repo."],
+    ["Two hooks in Claude Code", 'The prompt hook and the edit hook give each session the work of the other sessions in the repo (see <a href="/docs/sessions/">Parallel sessions</a>).'],
     ["Menu bar item", "Shows what pond does now, whether the pond-cloud add-on sends records to a hosted pond, and the number of your sessions, thoughts, memories, artifacts and repos. It opens the settings window."],
 ])}
 <p>You use pond through your agents and the <code>pond</code> command. The menu bar item has no other
@@ -140,7 +141,7 @@ page("install", "Install",
 <ol>
   <li>Open Terminal.</li>
   <li>Run the install script:
-{pre("curl -fsSL https://pensieve.tools/install.sh | sh")}</li>
+{pre("curl -fsSL https://pond.wiki/install.sh | sh")}</li>
   <li>Start a new Claude Code or Codex session. An agent loads its MCP servers when it starts, so a session that is open now does not have the tools.</li>
 </ol>
 <p>The script downloads the latest <code>Pond.dmg</code> from GitHub Releases. It copies the app to
@@ -173,7 +174,7 @@ target/release/pond install''')}
     ["Adds a LaunchAgent that starts the daemon at login", "<code>~/Library/LaunchAgents/wiki.pond.plist</code>"],
     ["Adds the MCP server for Claude Code", "<code>~/.claude.json</code>, through <code>claude mcp add --scope user</code>"],
     ["Adds the MCP server for Codex", "<code>~/.codex/config.toml</code>, between <code># pond:start</code> and <code># pond:end</code>"],
-    ["Adds the three skills", "<code>~/.agents/skills</code>, with links in <code>~/.claude/skills</code> and <code>~/.codex/skills</code>"],
+    ["Adds the four skills", "<code>~/.agents/skills</code>, with links in <code>~/.claude/skills</code> and <code>~/.codex/skills</code>"],
     ["Adds a memory block", "<code>~/.claude/CLAUDE.md</code>, between <code>&lt;!-- pond:memory:start --&gt;</code> markers"],
     ["Adds the prompt hook in shadow mode", "<code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code>"],
 ])}
@@ -212,7 +213,7 @@ Install does not change your shell files.</p></div>
 
 <h2 id="update">Update</h2>
 <p>pond does not look for updates. To update, run the install script again:</p>
-{pre("curl -fsSL https://pensieve.tools/install.sh | sh")}
+{pre("curl -fsSL https://pond.wiki/install.sh | sh")}
 <p>The script quits the app, replaces it, and runs <code>pond install</code> again. Install copies the new
 program and starts the daemon again. If you use the disk image, drag the new app to Applications. Then click
 <strong>Install for Claude Code and Codex…</strong> again.</p>

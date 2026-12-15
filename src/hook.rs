@@ -7,6 +7,13 @@
 //!
 //! The route answers 204 whenever it shows nothing. Setting `memory_hook`: `off` (the default), `shadow` (rank and
 //! log what would be shown, show nothing) or `on`. `on` shows cards only with a floor measured for the model.
+//!
+//! In the modes `on` and `shadow`, the answer also lists the messages that other agent sessions published to the
+//! repo of this session. That card needs no model and no floor, so it also goes out when no memory card does. The
+//! answer also has the new turn results of the other active sessions of the repo, and the list of those sessions
+//! when it is new for the session (`bus::presence`).
+//!
+//! `events` has the other hook event, which runs before a file edit.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -126,7 +133,12 @@ pub fn client() -> ! {
         std::panic::set_hook(Box::new(|_| {}));
     }
     let args: Vec<String> = std::env::args_os().skip(2).map(|a| a.to_string_lossy().into_owned()).collect();
-    let out = std::panic::catch_unwind(|| prompt_client(&args, start)).unwrap_or_else(|_| Err("panic".into()));
+    let out = std::panic::catch_unwind(|| match args.first().map(String::as_str) {
+        Some(event) if events::EVENTS.contains(&event) => events::client(event, &args, start),
+        // Settings that an earlier build wrote can still name these events, until the next `pond install`.
+        Some("post-edit" | "stop") => Err("an event that this build has no more".into()),
+        _ => prompt_client(&args, start),
+    }).unwrap_or_else(|_| Err("panic".into()));
     match out {
         Ok(body) => {
             let mut so = std::io::stdout().lock();
@@ -162,9 +174,8 @@ fn prompt_client(args: &[String], start: Instant) -> Result<String, String> {
     if store::env_str("HOOK").is_some_and(|v| v == "0") {
         return Err("POND_HOOK=0".into());
     }
-    let port: u16 = args.iter().position(|a| a == "--port").and_then(|i| args.get(i + 1)).cloned()
-        .or_else(|| store::env_str("PORT")).and_then(|p| p.parse().ok()).unwrap_or(8790);
-    let input = read_stdin()?;
+    let port = port_of(args);
+    let input = read_stdin(STDIN_MAX)?;
     let v: Value = serde_json::from_slice(&input).map_err(|e| format!("stdin: {e}"))?;
     if let Some(why) = skip_reason(&v) {
         return Err(format!("skip: {why}"));
@@ -172,7 +183,7 @@ fn prompt_client(args: &[String], start: Instant) -> Result<String, String> {
     let prompt: String = v["prompt"].as_str().unwrap_or("").chars().take(PROMPT_CHARS).collect();
     let total = Duration::from_millis(CLIENT_DEADLINE_MS).saturating_sub(since_spawn(start));
     let body = json!({"session_id": v["session_id"], "cwd": v["cwd"], "transcript_path": v["transcript_path"], "prompt": prompt,
-                      "deadline_ms": total.as_millis() as u64});
+                      "deadline_ms": total.as_millis() as u64, "pids": crate::agentpid::ancestors(crate::agentpid::DEPTH)});
     let r = crate::http::local_deadline(port, "POST", "/hook/prompt", Some(&body.to_string()), Duration::from_millis(CONNECT_MS), total)?;
     if r.status != 200 {
         return Err(format!("status {}", r.status));
@@ -187,12 +198,18 @@ fn prompt_client(args: &[String], start: Instant) -> Result<String, String> {
     }
 }
 
-/// Stdin, at most STDIN_MAX bytes, read on a thread so that a writer that never closes it costs STDIN_WAIT.
-fn read_stdin() -> Result<Vec<u8>, String> {
+/// The port of the daemon: `--port`, else POND_PORT, else 8790.
+fn port_of(args: &[String]) -> u16 {
+    args.iter().position(|a| a == "--port").and_then(|i| args.get(i + 1)).cloned()
+        .or_else(|| store::env_str("PORT")).and_then(|p| p.parse().ok()).unwrap_or(8790)
+}
+
+/// Stdin, at most `max` bytes, read on a thread so that a writer that never closes it costs STDIN_WAIT.
+fn read_stdin(max: u64) -> Result<Vec<u8>, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut buf = Vec::new();
-        let r = std::io::stdin().lock().take(STDIN_MAX).read_to_end(&mut buf);
+        let r = std::io::stdin().lock().take(max).read_to_end(&mut buf);
         let _ = tx.send(r.map(|_| buf));
     });
     match rx.recv_timeout(STDIN_WAIT) {
@@ -241,6 +258,8 @@ const SHOWN_KEEP_SECS: f64 = 3.0 * 86400.0;
 /// engine calls it at start.
 pub fn preload() {
     std::thread::spawn(|| {
+        // opened here, so that the first prompt does not pay for it
+        let _ = crate::bus::db();
         let Some(db) = crate::memstore::db() else { return };
         let since = (store::now() - SHOWN_KEEP_SECS) as i64;
         let rows: Vec<(String, String, i64)> = db.read(|c| {
@@ -269,6 +288,8 @@ pub struct Env<'a> {
     pub mode: HookMode,
     pub cards: usize,
     pub home: &'a Path,
+    /// The message bus, and the store with the session bindings. None: no card of messages.
+    pub bus: Option<(&'a store::Db, Option<&'a store::Db>)>,
 }
 
 /// The route's answer, and what it logs after answering.
@@ -292,6 +313,8 @@ pub struct Log {
     /// Shadow mode: (id, raw cosine) of the SHADOW_TOP nearest memories, shown or not.
     pub top: Vec<(String, f32)>,
     pub laps: serde_json::Map<String, Value>,
+    /// Messages of other agents in the answer.
+    pub messages: usize,
     pub ms: f64,
     /// The body was a JSON object, so its session can be bound and the call logged.
     pub parsed: bool,
@@ -331,7 +354,7 @@ fn cut(s: &str, n: usize) -> String {
 }
 
 /// The last part of a family key, which is a remote URL without its scheme or a root path.
-fn repo_name(key: &str) -> &str {
+pub(crate) fn repo_name(key: &str) -> &str {
     key.trim_end_matches('/').rsplit('/').next().unwrap_or(key)
 }
 
@@ -383,13 +406,6 @@ fn budget_of(v: &Value) -> Duration {
 /// writes `log` on another thread.
 pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
     let mut log = Log::default();
-    macro_rules! skip {
-        ($why:expr) => {{
-            log.reason = Some(String::from($why));
-            log.ms = t0.elapsed().as_secs_f64() * 1000.0;
-            return Outcome { code: 204, body: None, log };
-        }};
-    }
     let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     let budget = budget_of(&v);
     if v.is_object() {
@@ -398,14 +414,71 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
         log.cwd = v["cwd"].as_str().unwrap_or("").to_string();
         log.transcript = v["transcript_path"].as_str().filter(|s| !s.is_empty()).map(String::from);
         log.chars = v["prompt"].as_str().map_or(0, |p| p.chars().count());
+        let pids: Vec<u32> = v["pids"].as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as u32)).collect();
+        if let Some(s) = log.session.as_deref().filter(|_| !pids.is_empty()) {
+            crate::agentpid::agents().saw(s, &pids, store::now());
+        }
     }
-    let Some(env) = env else { skip!("opening") };
-    log.mode = Some(env.mode);
-    if env.mode == HookMode::Off {
-        skip!("off");
+    let early = match env {
+        None => Some("opening"),
+        Some(e) if e.mode == HookMode::Off => Some("off"),
+        Some(_) => skip_reason(&v),
+    };
+    log.mode = env.map(|e| e.mode);
+    let (Some(env), None) = (env, early) else {
+        log.reason = early.map(String::from);
+        log.ms = t0.elapsed().as_secs_f64() * 1000.0;
+        return Outcome { code: 204, body: None, log };
+    };
+    let read_mail = env.bus.is_some();
+    let t_mail = Instant::now();
+    log.laps.insert("before".into(), json!(ms(t0)));
+    log.laps.insert("budget".into(), json!(budget.as_millis() as u64));
+    let mail = if read_mail { messages(env, &log) } else { None };
+    if read_mail {
+        log.laps.insert("messages".into(), json!(ms(t_mail)));
     }
-    if let Some(why) = skip_reason(&v) {
-        skip!(why);
+    // Shadow shows no memory card, and its ranking can use the whole budget. A message that waits goes first.
+    let cards = if mail.is_some() && env.mode == HookMode::Shadow {
+        log.reason = Some("messages".into());
+        None
+    } else {
+        memory_cards(&v, env, budget, t0, &mut log)
+    };
+    let answer = |text: &str| json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}});
+    let with_cards = |mail: &str| cards.as_ref().map_or_else(|| mail.to_string(), |c| format!("{c}\n\n{mail}"));
+    // The receipts are stored only when the answer still goes out within the budget and Claude Code takes its
+    // size. Else the messages come with the next prompt.
+    let mail = mail.filter(|d| t0.elapsed() <= budget && answer(&with_cards(&d.text)).to_string().len() < OUT_MAX)
+        .filter(|d| env.bus.is_some_and(|(db, _)| d.commit(db, store::now() as i64)));
+    log.ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let text = match (&cards, &mail) {
+        (_, Some(d)) => {
+            log.messages = d.messages;
+            with_cards(&d.text)
+        }
+        (Some(c), None) => c.clone(),
+        (None, None) => return Outcome { code: 204, body: None, log },
+    };
+    Outcome { code: 200, body: Some(answer(&text)), log }
+}
+
+/// What the message bus adds for the session of this prompt: the card of messages, and the other active sessions
+/// when that list is new. None: no bus, no session, or nothing to add.
+fn messages(env: &Env, log: &Log) -> Option<crate::bus::presence::Delivery> {
+    let (db, binds) = env.bus?;
+    let reader = crate::bus::Reader::of_session(binds, log.session.as_deref()?);
+    let repo = crate::bus::repo_of(&log.cwd, env.home)?;
+    crate::bus::presence::for_prompt(db, binds, &reader, &crate::bus::presence::Here { repo: &repo, cwd: &log.cwd }, store::now() as i64)
+}
+
+/// The memory cards of the answer. None: nothing to show, and `log.reason` says why.
+fn memory_cards(v: &Value, env: &Env, budget: Duration, t0: Instant, log: &mut Log) -> Option<String> {
+    macro_rules! skip {
+        ($why:expr) => {{
+            log.reason = Some(String::from($why));
+            return None;
+        }};
     }
     let floor = env.ix.embedder.memory_prompt_floor();
     if floor.is_none() && env.mode == HookMode::On {
@@ -473,24 +546,16 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
     if shadow && env.ix.mem_cache_built().is_some() {
         log.top = env.ix.memory_near(&q, &|_| true).into_iter().take(SHADOW_TOP).map(|n| (n.id, n.score)).collect();
     }
-    log.ms = t0.elapsed().as_secs_f64() * 1000.0;
     if ranked == 0 {
-        log.reason = Some("no_hits".into());
-        return Outcome { code: 204, body: None, log };
+        skip!("no_hits");
     }
-    let Some(text) = text else {
-        log.reason = Some("too_long".into());
-        return Outcome { code: 204, body: None, log };
-    };
+    if text.is_none() {
+        skip!("too_long");
+    }
     if shadow {
-        log.reason = Some("shadow".into());
-        return Outcome { code: 204, body: None, log };
+        skip!("shadow");
     }
-    Outcome {
-        code: 200,
-        body: Some(json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}})),
-        log,
-    }
+    text
 }
 
 /// The route while the index opens (no engine yet). With the hook off it is an `off` call, which writes no usage
@@ -520,7 +585,7 @@ pub fn usage_row(log: &Log) -> crate::usage::Call {
         tool: "hook_prompt".into(),
         client: "claude".into(),
         cwd: log.cwd.clone(),
-        args: json!({"chars": log.chars, "mode": mode}),
+        args: if log.messages > 0 { json!({"chars": log.chars, "mode": mode, "messages": log.messages}) } else { json!({"chars": log.chars, "mode": mode}) },
         ms: log.ms,
         ok: !log.reason.as_deref().is_some_and(|r| r == "busy" || r == "budget" || r.starts_with("embed_error")),
         error: log.reason.clone(),
@@ -547,7 +612,8 @@ pub fn serve(body: &[u8], engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) 
             let model: Arc<crate::engine::Gemma> = e.gemma.clone();
             // the setting is read from disk on each prompt, so a change is first seen here
             model.apply_hook_mode(mode);
-            let env = Env { ix: &e.ix, model: &model, mode, cards: cards_setting(), home: &home };
+            let env = Env { ix: &e.ix, model: &model, mode, cards: cards_setting(), home: &home,
+                            bus: crate::bus::db().map(|db| (db, crate::memstore::db())) };
             handle(body, Some(&env), t0)
         }
         None => handle_opening(body, mode, t0),
@@ -573,6 +639,8 @@ fn write_log(log: &Log) {
         crate::usage::record(usage_row(log));
     }
 }
+
+pub mod events;
 
 #[cfg(test)]
 mod tests;

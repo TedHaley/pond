@@ -57,7 +57,16 @@ enum Daemon {
         guard let at = (s?["cloud"] as? [String: Any])?["last_sync"] as? String,
               let date = ISO8601DateFormatter.flexible(at) else { return "Storage: local only" }
         let ago = RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date())
-        return "Storage: local, and cloud (last sync \(ago))"
+        let pending = (s?["cloud"] as? [String: Any])?["pending"] as? Int ?? 0
+        let review = pending > 0 ? ", \(pending) to review" : ""
+        return "Storage: local, and cloud (last sync \(ago)\(review))"
+    }
+
+    /// The library page of the hosted pond. Nil until the add-on did a sync with a server that has topics.
+    static func libraryPage(_ s: [String: Any]?) -> URL? {
+        guard let base = (s?["cloud"] as? [String: Any])?["url"] as? String,
+              let url = URL(string: base + "/app#library"), url.scheme == "https" || url.scheme == "http" else { return nil }
+        return url
     }
 
     /// The counts of /status, one line for each. A daemon from before a count leaves its line out.
@@ -170,7 +179,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let status = Daemon.call("status")
         menu.addItem(note(Daemon.stateLine(status)))
-        menu.addItem(note(Daemon.cloudLine(status)))
+        library = Daemon.libraryPage(status)
+        menu.addItem(library == nil ? note(Daemon.cloudLine(status)) : action(Daemon.cloudLine(status), #selector(openLibrary)))
         let counts = Daemon.countLines(status)
         if !counts.isEmpty {
             menu.addItem(.separator())
@@ -179,6 +189,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
         menu.addItem(action("Quit", #selector(quit), key: "q"))
+    }
+
+    private var library: URL?
+
+    @objc private func openLibrary() {
+        if let library { NSWorkspace.shared.open(library) }
     }
 
     @objc private func openSettings() {

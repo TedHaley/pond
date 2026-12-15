@@ -7,14 +7,14 @@
 <meta name="description" content="pond is a local MCP server for Claude Code and Codex on a Mac. Agents find code in one search, continue earlier work and recall memories. Free and open source.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="keywords" content="pond, pond, pond, pond MCP server, MCP server, Claude Code, Codex, AI coding agents, semantic code search, agent memory, Claude Code memory, thoughts, Mac, Apple silicon">
-<link rel="canonical" href="https://pensieve.tools/">
+<link rel="canonical" href="https://pond.wiki/">
 <meta name="theme-color" content="#121211">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="pond">
 <meta property="og:title" content="pond: search, thoughts and memory for coding agents · MCP server for Mac">
 <meta property="og:description" content="A local MCP server for Claude Code and Codex. Agents search code, documents and agent sessions in one call, continue earlier work as thoughts and recall memories. Free and open source, for Mac.">
-<meta property="og:url" content="https://pensieve.tools/">
-<meta property="og:image" content="https://pensieve.tools/og.png?v=3">
+<meta property="og:url" content="https://pond.wiki/">
+<meta property="og:image" content="https://pond.wiki/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pond: less grep, more memory. A thought that joins three agent sessions with a pull request, a ticket and a file.">
@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pond: search, thoughts and memory for coding agents · MCP server for Mac">
 <meta name="twitter:description" content="A local MCP server for Claude Code and Codex. Agents search code, documents and agent sessions in one call, continue earlier work as thoughts and recall memories. Free and open source, for Mac.">
-<meta name="twitter:image" content="https://pensieve.tools/og.png?v=3">
+<meta name="twitter:image" content="https://pond.wiki/og.png?v=3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23121211'/%3E%3Cpath fill='%23f4f3ee' fill-rule='evenodd' d='M6.39 6.5a2.42 2.42 0 1 0 4.84 0a2.42 2.42 0 1 0-4.84 0ZM6.39 17.5a2.42 2.42 0 1 0 4.84 0a2.42 2.42 0 1 0-4.84 0ZM7.93 8.92a4.84 4.84 0 1 0 9.68 0a4.84 4.84 0 1 0-9.68 0Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,8 +33,8 @@
  "@graph": [
   {
    "@type": "WebSite",
-   "@id": "https://pensieve.tools/#website",
-   "url": "https://pensieve.tools/",
+   "@id": "https://pond.wiki/#website",
+   "url": "https://pond.wiki/",
    "name": "pond",
    "alternateName": ["pond", "pond MCP"],
    "description": "pond: a local MCP server and menu bar app that makes coding agents faster, makes them use fewer tokens, and keeps work together across agent sessions.",
@@ -42,7 +42,7 @@
   },
   {
    "@type": "SoftwareApplication",
-   "@id": "https://pensieve.tools/#app",
+   "@id": "https://pond.wiki/#app",
    "name": "pond",
    "alternateName": ["pond", "pond", "pond MCP server"],
    "slogan": "Less grep. More memory.",
@@ -57,13 +57,13 @@
     "Thoughts: the agent sessions of one piece of work, joined with the pull requests, tickets and files that they name, with a pond://thought/ link",
     "Memory: indexes and writes Claude Code memory files; agents find a memory when it applies, not at the start of each session",
     "Decisions: earlier decisions about a topic from other agent sessions and memory files",
-    "17 MCP tools and three skills for Claude Code and Codex, set up by pond install",
+    "19 MCP tools and four skills for Claude Code and Codex, set up by pond install",
     "Menu bar item: status, query stats (estimated tokens and time saved and spent per day, week and month) and settings",
     "One local model (EmbeddingGemma) for embeddings, and no text model",
     "Runs at background priority and starts work only on file events; everything stays on your Mac"
    ],
-   "url": "https://pensieve.tools/",
-   "installUrl": "https://pensieve.tools/install.sh",
+   "url": "https://pond.wiki/",
+   "installUrl": "https://pond.wiki/install.sh",
    "downloadUrl": "https://github.com/TedHaley/pond/releases/latest/download/Pond.dmg",
    "codeRepository": "https://github.com/TedHaley/pond",
    "sameAs": ["https://github.com/TedHaley/pond"],
@@ -72,7 +72,7 @@
    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
    "author": {"@type": "Person", "name": "Ted Haley", "url": "https://tedhaley.ca"},
    "dateModified": "2026-12-08",
-   "screenshot": "https://pensieve.tools/og.png?v=3"
+   "screenshot": "https://pond.wiki/og.png?v=3"
   }
  ]
 }
@@ -537,6 +537,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <a href="#search" style="--c:var(--c-agents)"><i></i><span>Search</span></a>
   <a href="#thoughts" style="--c:var(--c-context)"><i></i><span>Thoughts</span></a>
   <a href="#memory" style="--c:var(--c-share)"><i></i><span>Memory</span></a>
+  <a href="#sessions" style="--c:var(--c-agents)"><i></i><span>Sessions</span></a>
   <a href="#menu" style="--c:var(--c-owners)"><i></i><span>Menu bar</span></a>
   <a class="get" href="#get">Install</a>
 </nav>
@@ -605,6 +606,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <a class="rv" href="#search" style="--c:var(--c-agents)"><span class="ico"><svg><use href="#i-bolt"/></svg></span>Search</a>
   <a class="rv d1" href="#thoughts" style="--c:var(--c-context)"><span class="ico"><svg><use href="#i-card"/></svg></span>Thoughts</a>
   <a class="rv d2" href="#memory" style="--c:var(--c-share)"><span class="ico"><svg><use href="#g-doc"/></svg></span>Memory</a>
+  <a class="rv d3" href="#sessions" style="--c:var(--c-agents)"><span class="ico"><svg><use href="#i-people"/></svg></span>Sessions</a>
   <a class="rv d3" href="#menu" style="--c:var(--c-owners)"><span class="ico"><svg><use href="#g-grid"/></svg></span>Menu bar</a>
 </section>
 
@@ -744,17 +746,63 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <div class="points">
       <div class="rv"><h3>State that evidence cannot show</h3><p><code>record_state</code> keeps the next step and the blocker of a piece of work. The next session reads it with the thought.</p></div>
       <div class="rv d1"><h3>A prompt hook with a floor</h3><p>The hook adds a memory to a prompt only when its score is more than a measured floor. It starts in shadow mode: it logs the memories that it selects, and it shows nothing.</p></div>
-      <div class="rv d2"><h3>Three skills</h3><p><code>pond-search</code>, <code>pond-thoughts</code> and <code>pond-memory</code> tell your agent when to call each tool.</p></div>
+      <div class="rv d2"><h3>Four skills</h3><p><code>pond-search</code>, <code>pond-thoughts</code>, <code>pond-memory</code> and <code>pond-messages</code> tell your agent when to call each tool.</p></div>
     </div>
   </div>
 </section>
 
-<!-- 04 MENU BAR -->
-<section class="feat" id="menu" style="--c:var(--c-owners);padding-top:0">
+<section class="feat band" id="sessions" style="--c:var(--c-agents)">
   <div class="wrap">
     <div class="sec-hd">
       <div>
-        <div class="num rv"><b>04</b>Menu bar</div>
+        <div class="num rv"><b>04</b>Sessions</div>
+        <h2 class="rv">Two agents,<br><em>one repo.</em></h2>
+      </div>
+      <p class="lede rv d1">You run more than one agent session in a repo. <b>Each session sees what the others do</b>, with no action from the agent. pond reads it from the session transcripts and adds it to the prompt and to the result of a file edit.</p>
+    </div>
+    <div class="trio">
+      <div class="share rv" aria-label="Example: the other sessions that are active in the repo">
+        <div class="sh-t">Other sessions <span class="state" style="--sc:var(--c-agents)">with the prompt</span></div>
+        <dl>
+          <div><dt>Who</dt><dd>claude-code a390430c on main</dd></div>
+          <div><dt>Works on</dt><dd>Make fetch() retry when a request fails</dd></div>
+          <div><dt>Changed</dt><dd>client.py · 1 min ago</dd></div>
+        </dl>
+        <p class="tip">A new session gets this list with its first prompt, and again when the list changes.</p>
+      </div>
+      <div class="share rv d1" aria-label="Example: a warning when another session changed the same file">
+        <div class="sh-t">Same file <span class="state" style="--sc:var(--c-agents)">with the edit</span></div>
+        <dl>
+          <div><dt>File</dt><dd>client.py</dd></div>
+          <div><dt>Changed by</dt><dd>claude-code a390430c, less than 1 min ago</dd></div>
+          <div><dt>Advice</dt><dd>Read the file again. Keep its changes.</dd></div>
+        </dl>
+        <p class="tip">pond never blocks an edit. All worktrees of a repo count as one repo, so the warning also names a change on another branch.</p>
+      </div>
+      <div class="share rv d2" aria-label="Example: the result of a turn of another session">
+        <div class="sh-t">Turn result <span class="state" style="--sc:var(--c-agents)">with the next prompt</span></div>
+        <dl>
+          <div><dt>From</dt><dd>claude-code a390430c</dd></div>
+          <div><dt>Result</dt><dd>fetch() retries 4 times, with waits of 0.5, 1 and 2 s</dd></div>
+          <div><dt>Files</dt><dd>client.py</dd></div>
+        </dl>
+        <p class="tip">When a session ends a turn that changed files, the other sessions get the start of its answer one time. A session in another worktree does not have those files in its folder, so this tells it of the work.</p>
+      </div>
+    </div>
+    <div class="points">
+      <div class="rv"><h3>Decisions go across</h3><p><code>decisions</code> shows the decisions and the turn results of the other live sessions first. A session can also <code>post</code> a decision or a question. <a href="/docs/sessions/">How it works</a></p></div>
+      <div class="rv d1"><h3>Information, not orders</h3><p>Each card says that another session wrote it. It is not an instruction from you.</p></div>
+      <div class="rv d2"><h3>Two hooks, about 10 ms</h3><p>One hook runs with a prompt and one before a file edit. Nothing leaves your Mac.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 MENU BAR -->
+<section class="feat" id="menu" style="--c:var(--c-owners)">
+  <div class="wrap">
+    <div class="sec-hd">
+      <div>
+        <div class="num rv"><b>05</b>Menu bar</div>
         <h2 class="rv">Quiet,<br><em>and measured.</em></h2>
       </div>
       <div>
@@ -815,11 +863,11 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <svg class="ghost-mark" aria-hidden="true"><use href="#mark"/></svg>
   <div class="wrap">
     <h2 class="rv">Get<br>pond.</h2>
-    <p class="lede rv d1">Free and open source. One command installs the app and runs <code>pond install</code>. It adds the MCP server and the three skills to Claude Code and Codex. It also adds a memory block to <code>~/.claude/CLAUDE.md</code> and the prompt hook in shadow mode.</p>
+    <p class="lede rv d1">Free and open source. One command installs the app and runs <code>pond install</code>. It adds the MCP server and the four skills to Claude Code and Codex. It also adds a memory block to <code>~/.claude/CLAUDE.md</code> and the prompt hook in shadow mode.</p>
     <div class="steps">
       <div class="step rv">
         <h3>1. Install the app <span>in Terminal</span></h3>
-        <pre id="cmd">curl -fsSL https://pensieve.tools/install.sh | sh</pre>
+        <pre id="cmd">curl -fsSL https://pond.wiki/install.sh | sh</pre>
         <button class="copy" data-copy-from="cmd">Copy command</button>
       </div>
       <div class="step rv d1">
@@ -840,7 +888,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <details><summary>Does anything leave my Mac?</summary><p>Your files, code and sessions do not. Indexing and search run on your Mac. pond downloads the parts of its model from Hugging Face. pond is a tool that your own agent uses. If you use a cloud agent with pond, what that agent reads goes to its provider.</p></details>
     <details><summary>Can I get my sessions and memories out of pond?</summary><p>Yes. <code>pond export</code> writes all your sessions, memories and artifacts to a file on your Mac. The file holds everything, with absolute paths and session ids. It never holds file contents. The export sends nothing. You, or a sync client that you install, decide what to send. See <a href="/docs/share/">Export and artifacts</a>.</p></details>
     <details><summary>Do I need an AI model?</summary><p>You do not need a text model. pond has one model, EmbeddingGemma, for the embeddings, and it runs on your Mac. The agent that you already use reads the results and writes the answers.</p></details>
-    <details><summary>How do I get my agent to use it instead of grep?</summary><p><code>pond install</code> adds the MCP server and three skills to Claude Code and Codex. The <code>pond-search</code> skill tells the agent when a search is better than grep. The memory block in <code>~/.claude/CLAUDE.md</code> tells Claude Code to call <code>memory</code> at the start of a task and to save with <code>remember</code>.</p></details>
+    <details><summary>How do I get my agent to use it instead of grep?</summary><p><code>pond install</code> adds the MCP server and four skills to Claude Code and Codex. The <code>pond-search</code> skill tells the agent when a search is better than grep. The memory block in <code>~/.claude/CLAUDE.md</code> tells Claude Code to call <code>memory</code> at the start of a task and to save with <code>remember</code>.</p></details>
     <details><summary>Which agents does it work with?</summary><p><code>pond install</code> sets up Claude Code and Codex, and pond indexes the sessions of both. Another MCP client can run <code>pond mcp</code>, which serves the same tools over stdio.</p></details>
     <details><summary>Which Macs does it run on?</summary><p>A Mac with Apple silicon and macOS 14 or later.</p></details>
     <details><summary>I installed from Pond.dmg. How do I set up my agents?</summary><p>Open Settings → General in the menu bar item, and click “Install for Claude Code and Codex…”. This does the same as <code>pond install</code>.</p></details>

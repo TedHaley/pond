@@ -69,6 +69,7 @@ Save a memory when:
 - pond shows the state of the work from evidence first: PRs, tickets, commits.
 - `record_state` adds only what the evidence cannot show: the next step, a blocker, or a person that you wait for.
 - Call `record_state` when you stop or hand off a piece of work.
+- `record_state` also posts a `state` message to the other agent sessions in the repo (skill pond-messages).
 
 ## Do not edit memory files directly
 

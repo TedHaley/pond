@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs pond on a Mac:
-#   curl -fsSL https://pensieve.tools/install.sh | sh
+#   curl -fsSL https://pond.wiki/install.sh | sh
 # Downloads the latest Pond.dmg, copies the app to ~/Applications, and runs `pond install` from the app.
 # Install adds the background daemon, the MCP server for the agents on this Mac and the skills.
 # POND_REF=v0.22.0 picks a release. POND_APP=/path/Pond.app picks where the app goes.

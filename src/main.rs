@@ -1,7 +1,9 @@
 //! A background index of the user's code, documents and agent sessions, searched by agents through MCP. It has
 //! no interface. See GOALS.md.
 
+mod agentpid;
 mod artifact;
+mod bus;
 mod cloud;
 mod engine;
 mod hook;
@@ -26,7 +28,8 @@ use serde_json::{Value, json};
 const USAGE: &str = "usage: pond <command> [options]
 
     install [--memory]   start the daemon at login; add the MCP server to Claude Code and Codex, the skills, the
-                         memory block in ~/.claude/CLAUDE.md and the prompt hook (shadow until calibrated);
+                         memory block in ~/.claude/CLAUDE.md, the prompt hook (shadow until calibrated) and the
+                         hook before a file edit, which tell parallel sessions about each other;
                          --memory also sets Claude auto memory off, once the hook is calibrated and on
     status               what the daemon indexes now
     uninstall [--purge]  remove what install added; --purge also removes the index
@@ -49,7 +52,9 @@ const USAGE: &str = "usage: pond <command> [options]
                          the query is text in the title
     publish <file.html>  make an artifact from an HTML file; the daemon serves it at its local URL
                          [--title T] [--id ID: add a version to this artifact]
-    export               all your session and memory chunks, with their vectors, and your artifacts, as JSONL.
+    messages             the messages that your agent sessions sent to each other in the last 7 days
+                         [--repo NAME: only the messages of this repo]
+    export             all your session and memory chunks, with their vectors, and your artifacts, as JSONL.
                          No filter: the lines hold absolute paths and session ids. It sends nothing.
                          [--since RFC3339 time] [--out FILE, default stdout]
     cloud <args...>      run the separate pond-cloud add-on with these arguments; pond sends nothing without it
@@ -59,8 +64,8 @@ const USAGE: &str = "usage: pond <command> [options]
 Options: --port N (or POND_PORT, default 8790), --data DIR (or POND_DATA).";
 
 /// The options that take a value, so that their values are not taken for items.
-const WITH_VALUE: [&str; 11] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version", "--out", "--title",
-                                "--id"];
+const WITH_VALUE: [&str; 12] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version", "--out", "--title",
+                                "--id", "--repo"];
 
 /// Call an MCP tool of the daemon, as an agent does. Ok is the text of its answer, and Err is the text of its error.
 fn tool(port: u16, name: &str, args: Value) -> Result<String, String> {
@@ -327,7 +332,7 @@ fn main() {
         eprintln!("{OLD_NAME_NOTE}");
     }
     let rest = items.get(1..).unwrap_or_default();
-    if matches!(items.first().map(String::as_str), Some("status" | "search" | "thoughts" | "recall" | "decisions" | "export" | "artifacts")) {
+    if matches!(items.first().map(String::as_str), Some("status" | "search" | "thoughts" | "recall" | "decisions" | "export" | "artifacts" | "messages")) {
         // A command that only prints stops without a message when its reader closes the pipe (`| head`). The
         // commands that change something keep Rust's default, so that a closed pipe cannot stop them halfway.
         // SAFETY: set once at start, before any thread runs
@@ -373,6 +378,7 @@ fn main() {
         },
         Some("artifacts") => artifact::cli_list(port, &rest.join(" ")),
         Some("publish") => artifact::cli_publish(port, rest.first().map(String::as_str), opt("--title").as_deref(), opt("--id").as_deref()),
+        Some("messages") => bus::cli_list(opt("--repo").as_deref()),
         Some("export") => export(opt("--since").as_deref(), opt("--out").as_deref()),
         Some("mcp") => {
             mcp::stdio(port, &opt("--scope").unwrap_or_else(|| "auto".into()));

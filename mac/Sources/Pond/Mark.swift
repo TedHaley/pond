@@ -1,6 +1,6 @@
 import AppKit
 
-/// The pond mark from pensieve.tools (SVG viewBox 0 0 24 24): a P of three circles, a small one at each end
+/// The pond mark from pond.wiki (SVG viewBox 0 0 24 24): a P of three circles, a small one at each end
 /// of the stem and a large one for the bowl, filled even-odd so that the overlap of two circles is cut out.
 /// The app icon (mac/build/AppIcon.icns) shows the same shape.
 enum Mark {

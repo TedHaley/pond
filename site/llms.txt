@@ -9,7 +9,7 @@ pond needs a Mac with Apple silicon and macOS 14 or later.
 When a user asks you to install pond, run this command:
 
 ```sh
-curl -fsSL https://pensieve.tools/install.sh | sh
+curl -fsSL https://pond.wiki/install.sh | sh
 ```
 
 The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pond install`. `pond install` adds the `pond` command link, a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pond status` shows the progress of the first index. `pond uninstall --purge` removes all of it and the index.
@@ -42,6 +42,13 @@ Memory:
 - `memory`: the memories that rank for a topic, or one memory in full with the sessions that wrote and changed it.
 - `record_state`: record the next step, a blocker, or who the work waits on.
 
+Parallel sessions:
+
+- `post`: tell the other agent sessions in this repo a decision, a question or a note. One line, 600 characters at most.
+- `inbox`: the messages and turn results of other sessions that this session did not get yet, and the list of the other active sessions.
+
+In Claude Code, two hooks do the rest with no tool call. Each session gets the list of the other active sessions in the repo, the result of each turn of another session that changed files, and a warning when another session changed the file that it edits. pond reads this from the session transcripts. All worktrees of a repo share one channel. Nothing leaves the Mac.
+
 Artifacts:
 
 - `publish_artifact`: publish one static HTML page (at most 2 MiB) on the Mac. It returns the id, the version and the local URL. With an id, it adds a version, and `base_version` must be the live version.
@@ -49,7 +56,7 @@ Artifacts:
 - `read_artifact`: the meta and the HTML of one artifact.
 - `delete_artifact`: remove one artifact and all its versions.
 
-The full list, with arguments: https://pensieve.tools/docs/mcp-tools/
+The full list, with arguments: https://pond.wiki/docs/mcp-tools/
 
 ## Skills
 
@@ -63,7 +70,7 @@ The full list, with arguments: https://pensieve.tools/docs/mcp-tools/
 
 ## Export and artifacts
 
-An artifact is one static HTML page with versions. pond keeps it in `~/.pond/artifacts` and the daemon serves it at `http://127.0.0.1:8790/a/<id>`. `pond export` writes all session and memory chunks, with their vectors, and all artifacts as JSONL to a file on the Mac. The export has no filter: each line holds the full text, absolute paths and session ids. It sends nothing on the network and never writes file contents. The user, or a sync client that the user installs, decides what to send. `pond cloud <args...>` only runs the separate `pond-cloud` add-on; without it, pond sends nothing. Details: https://pensieve.tools/docs/share/
+An artifact is one static HTML page with versions. pond keeps it in `~/.pond/artifacts` and the daemon serves it at `http://127.0.0.1:8790/a/<id>`. `pond export` writes all session and memory chunks, with their vectors, and all artifacts as JSONL to a file on the Mac. The export has no filter: each line holds the full text, absolute paths and session ids. It sends nothing on the network and never writes file contents. The user, or a sync client that the user installs, decides what to send. `pond cloud <args...>` only runs the separate `pond-cloud` add-on; without it, pond sends nothing. Details: https://pond.wiki/docs/share/
 
 ## Measured
 
@@ -71,20 +78,21 @@ One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 
 
 ## Docs
 
-- [Overview](https://pensieve.tools/docs/): what pond is and its parts
-- [Install](https://pensieve.tools/docs/install/): requirements, install, update and uninstall
-- [Agents](https://pensieve.tools/docs/agents/): what `pond install` adds to Claude Code and Codex, and other MCP clients
-- [MCP tools](https://pensieve.tools/docs/mcp-tools/): every tool, its arguments and what it returns
-- [Thoughts](https://pensieve.tools/docs/thoughts/): work joined across agent sessions
-- [Memory](https://pensieve.tools/docs/memory/): Claude Code memory files, the prompt hook and `record_state`
-- [Export and artifacts](https://pensieve.tools/docs/share/): artifacts, and what `pond export` writes
-- [Benchmark](https://pensieve.tools/docs/benchmark/): method, results and limits
-- [Privacy and data](https://pensieve.tools/docs/privacy/): what stays local and what uses the network
-- [FAQ](https://pensieve.tools/docs/faq/)
+- [Overview](https://pond.wiki/docs/): what pond is and its parts
+- [Install](https://pond.wiki/docs/install/): requirements, install, update and uninstall
+- [Agents](https://pond.wiki/docs/agents/): what `pond install` adds to Claude Code and Codex, and other MCP clients
+- [MCP tools](https://pond.wiki/docs/mcp-tools/): every tool, its arguments and what it returns
+- [Thoughts](https://pond.wiki/docs/thoughts/): work joined across agent sessions
+- [Parallel sessions](https://pond.wiki/docs/sessions/): how sessions in one repo see the work of the others
+- [Memory](https://pond.wiki/docs/memory/): Claude Code memory files, the prompt hook and `record_state`
+- [Export and artifacts](https://pond.wiki/docs/share/): artifacts, and what `pond export` writes
+- [Benchmark](https://pond.wiki/docs/benchmark/): method, results and limits
+- [Privacy and data](https://pond.wiki/docs/privacy/): what stays local and what uses the network
+- [FAQ](https://pond.wiki/docs/faq/)
 
 ## Links
 
-- [Website](https://pensieve.tools/)
+- [Website](https://pond.wiki/)
 - [README](https://github.com/TedHaley/pond/blob/main/README.md)
 - [Source code](https://github.com/TedHaley/pond)
 - [Releases](https://github.com/TedHaley/pond/releases)

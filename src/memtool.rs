@@ -577,7 +577,23 @@ pub fn mcp_memory(e: &crate::engine::Engine, a: &Map<String, Value>, conn: &crat
 }
 
 pub fn mcp_record_state(e: &crate::engine::Engine, a: &Map<String, Value>, conn: &crate::mcp::Conn) -> Result<Value, String> {
-    record_state_in(daemon_db()?, &e.ix, a, &caller_of(a, conn))
+    record_state_published(daemon_db()?, crate::bus::db(), &e.ix, a, &caller_of(a, conn), &conn.client)
+}
+
+/// `record_state`, and then its `state` message on the bus, so that the other sessions in the repo get the status,
+/// the next step and the blocker with no second call. The answer names the message in `published`. A message that
+/// cannot go out does not fail the call: the state is stored.
+pub fn record_state_published(db: &Db, bus: Option<&Db>, ix: &Index, a: &Map<String, Value>, c: &Caller, client: &str) -> Result<Value, String> {
+    let mut out = record_state_in(db, ix, a, c)?;
+    let who = crate::bus::repo_of(c.cwd, &ix.config().home).map(|repo| crate::bus::Who {
+        reader: crate::bus::Reader { session: None, conn: Some(c.conn.to_string()).filter(|x| !x.is_empty()), bound_conn: None },
+        repo: Some(repo), cwd: c.cwd.to_string(), client: client.to_string(), branch: family::branch(Path::new(c.cwd)),
+    });
+    if let (Some(bus), Some(who)) = (bus, who)
+        && let Ok(id) = crate::bus::publish_state(bus, &who, &out, a, store::now() as i64) {
+        out["published"] = json!(format!("m{id}"));
+    }
+    Ok(out)
 }
 
 pub fn mcp_recall(e: &crate::engine::Engine, what: &str, a: &Map<String, Value>, conn: &crate::mcp::Conn) -> Result<Value, String> {

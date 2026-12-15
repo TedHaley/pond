@@ -22,18 +22,19 @@ clients manually.</p>
 
 <h2 id="claude-code">Claude Code</h2>
 {table(["Part", "Where", "What it does"], [
-    ["MCP server", "<code>~/.claude.json</code>, through <code>claude mcp add --scope user</code>", "Gives Claude Code the 17 tools in every project. Claude Code shows them as <code>mcp__pond__search</code>, <code>mcp__pond__read</code> and more."],
-    ["Skills", "<code>~/.agents/skills</code>, with a link in <code>~/.claude/skills</code>", "<code>pond-search</code>, <code>pond-thoughts</code> and <code>pond-memory</code>."],
+    ["MCP server", "<code>~/.claude.json</code>, through <code>claude mcp add --scope user</code>", "Gives Claude Code the 19 tools in every project. Claude Code shows them as <code>mcp__pond__search</code>, <code>mcp__pond__read</code> and more."],
+    ["Skills", "<code>~/.agents/skills</code>, with a link in <code>~/.claude/skills</code>", "<code>pond-search</code>, <code>pond-thoughts</code>, <code>pond-memory</code> and <code>pond-messages</code>."],
     ["Memory block", "<code>~/.claude/CLAUDE.md</code>", "Tells Claude to call <code>memory</code> at the start of a task, to save with <code>remember</code>, and to call <code>record_state</code> when it stops."],
-    ["Prompt hook", "<code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code>", 'Finds memories that can apply to a prompt. It starts in shadow mode and shows nothing (see <a href="/docs/memory/#prompt-hook">The prompt hook</a>).'],
+    ["Prompt hook", "<code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code>", 'Finds memories that can apply to a prompt. It starts in shadow mode and shows nothing (see <a href="/docs/memory/#prompt-hook">The prompt hook</a>). It also adds the work of the other sessions in the repo.'],
+    ["Edit hook", "<code>PreToolUse</code> in <code>~/.claude/settings.json</code>", 'Warns when another active session changed the same file (see <a href="/docs/sessions/">Parallel sessions</a>).'],
 ])}
 <p>Install uses the <code>claude</code> command to add the MCP server. If the command is not found, install skips
 the MCP server for Claude Code.</p>
 
 <h2 id="codex">Codex</h2>
 {table(["Part", "Where", "What it does"], [
-    ["MCP server", "<code>~/.codex/config.toml</code>", "Gives Codex the 17 tools."],
-    ["Skills", "<code>~/.agents/skills</code>, with a link in <code>~/.codex/skills</code>", "The same three skills."],
+    ["MCP server", "<code>~/.codex/config.toml</code>", "Gives Codex the 19 tools."],
+    ["Skills", "<code>~/.agents/skills</code>, with a link in <code>~/.codex/skills</code>", "The same four skills."],
 ])}
 <p>Install writes its entry between two marker lines. When uninstall removes the entry, the rest of the file stays
 the same.</p>
@@ -49,7 +50,7 @@ so <code>search</code>, <code>thoughts</code> and <code>decisions</code> also fi
 <ul>
   <li>The MCP server sends short instructions when an agent connects. They tell the agent to search before grep, to call <code>recall</code> for a <code>pond://</code> link, and to call <code>decisions</code> before it recommends a design.</li>
   <li>The description of each tool says when to call it.</li>
-  <li>The three skills give the details. Agents that read <code>~/.agents/skills</code> also get them.</li>
+  <li>The four skills give the details. Agents that read <code>~/.agents/skills</code> also get them.</li>
 </ul>
 
 <h2 id="other-clients">Other MCP clients</h2>

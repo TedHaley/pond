@@ -349,11 +349,15 @@ impl Found {
 /// Upsert a session's binding row: where it works, its transcript, and the connection it calls from. A connection
 /// belongs to one session at a time, so binding it here unbinds it from any other session.
 pub fn bind(db: &Db, session: &str, cwd: Option<&str>, transcript: Option<&str>, conn: Option<&str>) -> rusqlite::Result<()> {
+    bind_at(db, session, cwd, transcript, conn, now())
+}
+
+/// `bind` at a given time: `last_at` of the row says when the session was active last.
+pub fn bind_at(db: &Db, session: &str, cwd: Option<&str>, transcript: Option<&str>, conn: Option<&str>, at: i64) -> rusqlite::Result<()> {
     let session = raw_session(session);
     let cwd = cwd.filter(|c| !c.is_empty());
     let fam = cwd.and_then(|c| family::key(Path::new(c)));
     let conn = conn.filter(|c| !c.is_empty());
-    let at = now();
     db.tx(|t| {
         if let Some(c) = conn {
             t.execute("UPDATE session_bind SET conn = NULL WHERE conn = ?1 AND session_id <> ?2", params![c, session])?;

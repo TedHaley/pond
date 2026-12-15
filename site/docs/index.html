@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>pond docs: a local index and MCP server for Claude Code and Codex</title>
 <meta name="description" content="pond documentation. A free Mac app that indexes your code, documents and agent sessions, and gives Claude Code and Codex search, thoughts and memory over MCP.">
-<link rel="canonical" href="https://pensieve.tools/docs/">
+<link rel="canonical" href="https://pond.wiki/docs/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
@@ -13,15 +13,15 @@
 <meta property="og:site_name" content="pond">
 <meta property="og:title" content="pond docs: a local index and MCP server for Claude Code and Codex">
 <meta property="og:description" content="pond documentation. A free Mac app that indexes your code, documents and agent sessions, and gives Claude Code and Codex search, thoughts and memory over MCP.">
-<meta property="og:url" content="https://pensieve.tools/docs/">
-<meta property="og:image" content="https://pensieve.tools/og.png?v=2">
+<meta property="og:url" content="https://pond.wiki/docs/">
+<meta property="og:image" content="https://pond.wiki/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/docs/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"pond documentation","description":"pond documentation. A free Mac app that indexes your code, documents and agent sessions, and gives Claude Code and Codex search, thoughts and memory over MCP.","url":"https://pensieve.tools/docs/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pensieve.tools/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"pond documentation","description":"pond documentation. A free Mac app that indexes your code, documents and agent sessions, and gives Claude Code and Codex search, thoughts and memory over MCP.","url":"https://pond.wiki/docs/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,7 +36,7 @@
   </nav>
 </header>
 <div class="layout">
-<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/" aria-current="page">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/" aria-current="page">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/sessions/">Parallel sessions</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
 <main>
 <p class="crumb">Docs</p>
 <h1>pond documentation</h1>
@@ -50,12 +50,12 @@ memories of your agents.</p>
 <div class="cards">
   <a href="/docs/install/"><b><i style="--c:var(--ink)"></i>Install</b><span>One command. It sets up Claude Code and Codex.</span></a>
   <a href="/docs/agents/"><b><i style="--c:var(--c-agents)"></i>Agents</b><span>What install adds to Claude Code and Codex, and how to connect other MCP clients.</span></a>
-  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 17 tools, their arguments and what they return.</span></a>
+  <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 19 tools, their arguments and what they return.</span></a>
   <a href="/docs/memory/"><b><i style="--c:var(--c-owners)"></i>Memory</b><span>How pond saves, finds and forgets the memories of your agents.</span></a>
 </div>
 
 <h2 id="parts">The four parts</h2>
-<div class="tbl"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td>Background indexer</td><td>Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority.</td></tr><tr><td>MCP server</td><td>Gives your agents 17 tools: search, thoughts across sessions, earlier decisions, memory and artifacts.</td></tr><tr><td>Three skills</td><td><code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories.</td></tr><tr><td>Menu bar item</td><td>Shows what pond does now, whether the pond-cloud add-on sends records to a hosted pond, and the number of your sessions, thoughts, memories, artifacts and repos. It opens the settings window.</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td>Background indexer</td><td>Indexes your code, documents and agent sessions. File events start the work. Indexing runs at background priority.</td></tr><tr><td>MCP server</td><td>Gives your agents 19 tools: search, thoughts across sessions, earlier decisions, memory, messages between sessions and artifacts.</td></tr><tr><td>Four skills</td><td><code>pond-search</code> tells agents when a search is better than grep. <code>pond-thoughts</code> tells them how to show your thoughts. <code>pond-memory</code> tells them how to save and find memories. <code>pond-messages</code> tells them how to work with other sessions in the same repo.</td></tr><tr><td>Two hooks in Claude Code</td><td>The prompt hook and the edit hook give each session the work of the other sessions in the repo (see <a href="/docs/sessions/">Parallel sessions</a>).</td></tr><tr><td>Menu bar item</td><td>Shows what pond does now, whether the pond-cloud add-on sends records to a hosted pond, and the number of your sessions, thoughts, memories, artifacts and repos. It opens the settings window.</td></tr></tbody></table></div>
 <p>You use pond through your agents and the <code>pond</code> command. The menu bar item has no other
 window. pond shows no notifications.</p>
 

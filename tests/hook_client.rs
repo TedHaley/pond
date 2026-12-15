@@ -74,11 +74,15 @@ fn closed_port() -> u16 {
     l.local_addr().unwrap().port()
 }
 
-/// Run the hook with `stdin` against `port`: (exit code, stdout, wall time).
+/// Run the prompt hook with `stdin` against `port`: (exit code, stdout, wall time).
 fn hook(port: u16, stdin: &[u8]) -> (Option<i32>, String, Duration) {
+    hook_event("prompt", port, stdin)
+}
+
+fn hook_event(event: &str, port: u16, stdin: &[u8]) -> (Option<i32>, String, Duration) {
     let t = Instant::now();
     let mut child = Command::new(env!("CARGO_BIN_EXE_pond"))
-        .args(["hook", "prompt", "--port", &port.to_string()])
+        .args(["hook", event, "--port", &port.to_string()])
         .env_remove("POND_HOOK")
         .env_remove("POND_HOOK_DEBUG")
         .env_remove("PENSIEVE_HOOK")
@@ -170,5 +174,80 @@ fn the_hook_client_is_silent_fast_and_exits_0_on_every_failure() {
     for args in [&["hook"][..], &["hook", "session-start"]] {
         let out = Command::new(env!("CARGO_BIN_EXE_pond")).args(args).stdin(Stdio::null()).output().unwrap();
         assert!(out.status.success() && out.stdout.is_empty(), "{args:?}");
+    }
+}
+
+const WARNING: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"pond: another session changed src/a.py"}}"#;
+
+/// The input of Claude Code for an edit tool, with the content of a file of `chars` characters.
+fn edit_input(event: &str, chars: usize) -> Vec<u8> {
+    serde_json::json!({"session_id": "s1", "transcript_path": "/tmp/t.jsonl", "cwd": "/tmp/app", "permission_mode": "default",
+                       "hook_event_name": event, "tool_name": "Write",
+                       "tool_input": {"file_path": "/tmp/app/src/a.py", "content": "x = 1\n".repeat(chars / 6)},
+                       "tool_use_id": "toolu_1"}).to_string().into_bytes()
+}
+
+/// A server that answers 200 with `text`, and keeps the body of its last request.
+fn keeping(text: &'static str) -> (u16, Arc<std::sync::Mutex<Vec<Vec<u8>>>>) {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let bodies = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let kept = bodies.clone();
+    std::thread::spawn(move || {
+        for mut s in l.incoming().flatten() {
+            kept.lock().unwrap().push(read_request(&mut s));
+            let _ = write!(s, "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len());
+        }
+    });
+    (port, bodies)
+}
+
+fn quiet_event(event: &str, port: u16, stdin: &[u8], what: &str) {
+    let mut best = Duration::MAX;
+    for _ in 0..3 {
+        let (code, out, took) = hook_event(event, port, stdin);
+        assert_eq!(code, Some(0), "{event}, {what}: exit code");
+        assert!(out.is_empty(), "{event}, {what}: printed {out}");
+        best = best.min(took);
+    }
+    assert!(best < LIMIT, "{event}, {what}: {best:?}");
+}
+
+#[test]
+fn the_edit_client_is_silent_and_fast_and_prints_only_a_warning() {
+    let stop = serde_json::json!({"session_id": "s1", "transcript_path": "/tmp/t.jsonl", "cwd": "/tmp/app", "hook_event_name": "Stop",
+                                  "stop_hook_active": false, "last_assistant_message": "Done. ".repeat(2000)}).to_string().into_bytes();
+    {
+        let (event, input) = ("pre-edit", edit_input("PreToolUse", 600));
+        quiet_event(event, closed_port(), &input, "closed port");
+        quiet_event(event, server(Answer::Silent).port, &input, "a server that never answers");
+        quiet_event(event, server(Answer::Status(500, r#"{"detail":"boom"}"#)).port, &input, "500");
+        quiet_event(event, server(Answer::Status(404, r#"{"detail":"not found"}"#)).port, &input, "a daemon from before these routes");
+        quiet_event(event, server(Answer::Status(204, "")).port, &input, "204");
+        quiet_event(event, server(Answer::Status(200, "{\"hookSpecificOutput\": ")).port, &input, "invalid JSON");
+        // An answer that could block the edit is never printed.
+        quiet_event(event, server(Answer::Status(200, VALID)).port, &input, "the answer of another event");
+        let deny = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","additionalContext":"no"}}"#;
+        quiet_event(event, server(Answer::Status(200, deny)).port, &input, "a permission decision");
+        let counting = server(Answer::Status(200, WARNING));
+        quiet_event(event, counting.port, b"not json", "garbage stdin");
+        quiet_event(event, counting.port, br#"{"cwd": "/tmp/app", "tool_input": {"file_path": "/tmp/app/a.py"}}"#, "no session");
+        assert_eq!(counting.requests.load(Ordering::SeqCst), 0, "{event}: no request without a session");
+    }
+    // Settings of an earlier build can still run these two events. They send no request and print nothing.
+    let (port, bodies) = keeping(WARNING);
+    quiet_event("post-edit", port, &edit_input("PostToolUse", 600), "an event of an earlier build");
+    quiet_event("stop", port, &stop, "an event of an earlier build");
+    assert!(bodies.lock().unwrap().is_empty(), "no request for an event of an earlier build");
+
+    // pre-edit prints the warning as is, for a small file and for a file of 1 MB; the content of the file is not sent
+    for chars in [600, 1 << 20] {
+        let (code, out, took) = hook_event("pre-edit", port, &edit_input("PreToolUse", chars));
+        assert_eq!((code, out.as_str()), (Some(0), WARNING), "{chars} characters");
+        assert!(took < LIMIT * 2, "{chars} characters: {took:?}");
+        let body = bodies.lock().unwrap().last().unwrap().clone();
+        let sent: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!((sent["file"].as_str(), sent["tool_name"].as_str(), sent["session_id"].as_str()), (Some("/tmp/app/src/a.py"), Some("Write"), Some("s1")));
+        assert!(body.len() < 1000 && !String::from_utf8_lossy(&body).contains("x = 1"), "{} bytes", body.len());
     }
 }

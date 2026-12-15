@@ -30,5 +30,5 @@ git push -q origin "v$VERSION"
 gh release create "v$VERSION" mac/build/Pond.dmg --repo "$REPO" --title "pond $VERSION for Mac" \
   --notes "$NOTES
 
-**Install:** \`curl -fsSL https://pensieve.tools/install.sh | sh\`, or open Pond.dmg, drag Pond to Applications, open it and click Continue (Apple silicon, macOS 14 or later)."
+**Install:** \`curl -fsSL https://pond.wiki/install.sh | sh\`, or open Pond.dmg, drag Pond to Applications, open it and click Continue (Apple silicon, macOS 14 or later)."
 echo "Released v$VERSION."

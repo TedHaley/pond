@@ -408,3 +408,56 @@ fn memory_with_no_arguments_lists_the_repo_and_home_and_open_work() {
     let only = memory_in(&f.db, &f.ix, &args(json!({"scope": "project"})), &f.caller("c-l")).unwrap();
     assert!(only.contains("app-fact") && !only.contains("short-answers"), "{only}");
 }
+
+#[test]
+fn record_state_publishes_a_state_message() {
+    use crate::bus::{self, Reader};
+    let f = Fixture::new("bus-state", None);
+    let db = bus::open(&f.dir.join("bus.db")).unwrap();
+    let c = Caller { session: Some("s-1"), ..f.caller("c1") };
+    let a = args(json!({"next": "write the backoff test", "blocked": "CI is red"}));
+    let r = record_state_published(&f.db, Some(&db), &f.ix, &a, &c, "claude-code").unwrap();
+    assert_eq!((r["published"].as_str(), r["status"].as_str()), (Some("m1"), Some("blocked")));
+    let repo = bus::repo_of(&f.cwd(), &f.home).unwrap();
+    let now = store::now() as i64;
+    let other = bus::card(&db, &Reader { session: Some("s-2".into()), ..Default::default() }, &repo, now).unwrap();
+    assert!(other.text.ends_with("claude-code s-1@main state [m1]: blocked — next: write the backoff test — blocked: CI is red"), "{}", other.text);
+    assert!(bus::card(&db, &Reader { session: Some("s-1".into()), ..Default::default() }, &repo, now).is_none(), "not to its sender");
+    assert!(bus::card(&db, &Reader { conn: Some("c1".into()), ..Default::default() }, &repo, now).is_none(), "not to its connection");
+    // a state that is refused publishes nothing, and a call with no bus still stores the state
+    assert!(record_state_published(&f.db, Some(&db), &f.ix, &args(json!({"status": "active"})), &c, "claude-code").is_err());
+    let r = record_state_published(&f.db, None, &f.ix, &args(json!({"status": "done"})), &c, "claude-code").unwrap();
+    assert!(r.get("published").is_none());
+    let done = record_state_published(&f.db, Some(&db), &f.ix, &args(json!({"waiting_on": "the review"})), &c, "claude-code").unwrap();
+    assert_eq!(done["published"], "m2");
+    let all = bus::messages_for(&db, &Reader::default(), &bus::Ask { repo: &repo, since: 0, received_too: true });
+    assert_eq!(all.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(),
+               vec!["blocked — next: write the backoff test — blocked: CI is red", "waiting — waiting on: the review"]);
+}
+
+#[test]
+fn a_bus_caller_gets_a_session_only_from_evidence() {
+    let f = Fixture::new("bus-caller", None);
+    let conn = |id: &str, client: &str| crate::mcp::Conn { cwd: f.cwd(), id: id.into(), client: client.into(), ..Default::default() };
+    let who = |a: Value, c: &crate::mcp::Conn, needle: &str| crate::bus::caller(Some(&f.db), &f.ix, &args(a), c, needle);
+    f.session("s-a", r#"{"input":{"text":"the queue uses backoff"}}"#);
+    // The hook saw only the session of the other agent a short time ago. A call with no words to find in a
+    // transcript is not taken for that session.
+    memstore::bind(&f.db, "s-b", Some(&f.cwd()), None, None).unwrap();
+    let claude = conn("c-a", "claude-code");
+    let w = who(json!({}), &claude, "").unwrap();
+    assert_eq!((w.reader.session.as_deref(), w.reader.conn.as_deref()), (None, Some("c-a")));
+    assert!(w.repo.as_deref().is_some_and(|r| r.ends_with("me/app")) && w.branch.as_deref() == Some("main"), "{:?}", w.repo);
+    assert_eq!(memstore::bound_session(&f.db, "c-a"), None);
+    // the text of a post is in the transcript of its session: that binds the connection for the later calls
+    assert_eq!(who(json!({}), &claude, "the queue uses backoff").unwrap().reader.session.as_deref(), Some("s-a"));
+    assert_eq!(who(json!({}), &claude, "").unwrap().reader.session.as_deref(), Some("s-a"));
+    // a client that is not Claude is its connection, also when a Claude transcript holds its words
+    let codex = conn("c-x", "codex-mcp-client");
+    let w = who(json!({}), &codex, "the queue uses backoff").unwrap();
+    assert_eq!((w.reader.session.as_deref(), w.reader.conn.as_deref()), (None, Some("c-x")));
+    assert_eq!(who(json!({"session": "claude:s-z"}), &codex, "").unwrap().reader.session.as_deref(), Some("s-z"));
+    assert!(who(json!({}), &conn("", ""), "").unwrap_err().contains("pass session"));
+    let no_folder = crate::mcp::Conn { id: "c-n".into(), ..Default::default() };
+    assert!(who(json!({}), &no_folder, "").unwrap_err().contains("no working folder"));
+}

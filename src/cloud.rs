@@ -36,6 +36,23 @@ pub fn last_sync(home: &Path) -> Option<String> {
     v["last_sync"].as_str().filter(|t| !t.is_empty()).map(String::from)
 }
 
+/// What the add-on wrote about the hosted pond in `<home>/.pond-cloud/state.json`: the time of the last sync,
+/// the address of the server, and the counts of the member's library there. A value that the file does not
+/// have is null. The address is given only when it is an http or https address, because the menu opens it.
+pub fn status(home: &Path) -> serde_json::Value {
+    let v: serde_json::Value = std::fs::read_to_string(home.join(".pond-cloud").join("state.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let url = v["url"].as_str().filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+    serde_json::json!({
+        "last_sync": v["last_sync"].as_str().filter(|t| !t.is_empty()),
+        "url": url,
+        "topics": v["library"]["topics"].as_u64(),
+        "pending": v["library"]["pending"].as_u64(),
+    })
+}
+
 /// Replace this process with the add-on. It gets `args` as they are, and POND_BIN (the path of this program,
 /// unless the variable is set) so that it calls the same pond. Returns only on failure, with the exit code.
 pub fn run(args: &[OsString]) -> i32 {
@@ -102,6 +119,23 @@ mod tests {
         assert_eq!(last_sync(&home).as_deref(), Some("2026-12-12T10:00:00Z"));
         std::fs::write(dir.join("state.json"), "not json").unwrap();
         assert_eq!(last_sync(&home), None);
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn the_status_gives_the_address_and_the_library_counts() {
+        let home = scratch("status");
+        assert_eq!(status(&home)["last_sync"], serde_json::Value::Null, "no add-on folder");
+        let dir = home.join(".pond-cloud");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = r#"{"last_sync":"2026-12-12T10:00:00Z","url":"https://pond.example","library":{"topics":7,"pending":2}}"#;
+        std::fs::write(dir.join("state.json"), file).unwrap();
+        let s = status(&home);
+        assert_eq!(s["last_sync"], "2026-12-12T10:00:00Z");
+        assert_eq!(s["url"], "https://pond.example");
+        assert_eq!((s["topics"].as_u64(), s["pending"].as_u64()), (Some(7), Some(2)));
+        std::fs::write(dir.join("state.json"), r#"{"last_sync":"2026-12-12T10:00:00Z","url":"file:///etc/passwd"}"#).unwrap();
+        assert_eq!(status(&home)["url"], serde_json::Value::Null, "the menu opens only a web address");
         std::fs::remove_dir_all(&home).unwrap();
     }
 
