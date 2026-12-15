@@ -1,6 +1,10 @@
-//! Pensieve: a background index of the user's code, documents and agent sessions, searched by agents through
-//! MCP. It has no interface. See GOALS.md.
+//! A background index of the user's code, documents and agent sessions, searched by agents through MCP. It has
+//! no interface. See GOALS.md.
 
+mod agentpid;
+mod artifact;
+mod bus;
+mod cloud;
 mod engine;
 mod hook;
 mod http;
@@ -21,10 +25,11 @@ mod watch;
 
 use serde_json::{Value, json};
 
-const USAGE: &str = "usage: pensieve <command> [options]
+const USAGE: &str = "usage: pond <command> [options]
 
     install [--memory]   start the daemon at login; add the MCP server to Claude Code and Codex, the skills, the
-                         memory block in ~/.claude/CLAUDE.md and the prompt hook (shadow until calibrated);
+                         memory block in ~/.claude/CLAUDE.md, the prompt hook (shadow until calibrated) and the
+                         hook before a file edit, which tell parallel sessions about each other;
                          --memory also sets Claude auto memory off, once the hook is calibrated and on
     status               what the daemon indexes now
     uninstall [--purge]  remove what install added; --purge also removes the index
@@ -39,17 +44,28 @@ const USAGE: &str = "usage: pensieve <command> [options]
     decisions <topic>    earlier decisions about a topic from your other sessions and memory files [--limit 8]
                          [--since 2w] [--project name]
     name <thought> <name>  give a thought a name; an empty name gives the automatic name back
-                         <thought> is a number of the last list, an id (th_...), a pensieve:// link, or words
+                         <thought> is a number of the last list, an id (th_...), a pond:// link, or words
                          that describe the work
                          (`name` takes a number or an id)
-    memory restore <id>  write a forgotten memory file back from Pensieve's store [--version N: that version]
+    memory restore <id>  write a forgotten memory file back from pond's store [--version N: that version]
+    artifacts [query]    your artifacts (HTML pages with versions), newest first, each with its local URL;
+                         the query is text in the title
+    publish <file.html>  make an artifact from an HTML file; the daemon serves it at its local URL
+                         [--title T] [--id ID: add a version to this artifact]
+    messages             the messages that your agent sessions sent to each other in the last 7 days
+                         [--repo NAME: only the messages of this repo]
+    export             all your session and memory chunks, with their vectors, and your artifacts, as JSONL.
+                         No filter: the lines hold absolute paths and session ids. It sends nothing.
+                         [--since RFC3339 time] [--out FILE, default stdout]
+    cloud <args...>      run the separate pond-cloud add-on with these arguments; pond sends nothing without it
     serve               run the daemon in this terminal (launchd runs it after install)
     mcp                  MCP over stdio, bridged to the daemon (agents run this)
 
-Options: --port N (or PENSIEVE_PORT, default 8790), --data DIR (or PENSIEVE_DATA).";
+Options: --port N (or POND_PORT, default 8790), --data DIR (or POND_DATA).";
 
 /// The options that take a value, so that their values are not taken for items.
-const WITH_VALUE: [&str; 8] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version"];
+const WITH_VALUE: [&str; 12] = ["--port", "--data", "--scope", "--kind", "--limit", "--since", "--project", "--version", "--out", "--title",
+                                "--id", "--repo"];
 
 /// Call an MCP tool of the daemon, as an agent does. Ok is the text of its answer, and Err is the text of its error.
 fn tool(port: u16, name: &str, args: Value) -> Result<String, String> {
@@ -57,7 +73,7 @@ fn tool(port: u16, name: &str, args: Value) -> Result<String, String> {
     let url = format!("/mcp?scope=auto&cwd={}&client=cli", http::encode(&cwd));
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}).to_string();
     let r = http::local(port, "POST", &url, Some(&body), std::time::Duration::from_secs(120))
-        .map_err(|e| format!("Pensieve is not running on port {port}: {e}"))?;
+        .map_err(|e| format!("pond is not running on port {port}: {e}"))?;
     let v: Value = serde_json::from_str(&r.body).unwrap_or(Value::Null);
     let res = &v["result"];
     let text = res["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n");
@@ -122,7 +138,7 @@ fn cards(answer: &str) -> String {
     if out.is_empty() {
         return "No thought matches.".into();
     }
-    format!("{}\n\n`pensieve open <number>` continues a thought in a new tab. `pensieve recall <number>` prints its context.\n\
+    format!("{}\n\n`pond open <number>` continues a thought in a new tab. `pond recall <number>` prints its context.\n\
              Paste a link into a new agent session to continue that thought, or that session, there.",
             out.join("\n\n"))
 }
@@ -152,7 +168,7 @@ fn pick(port: u16, what: &str) -> Result<String, String> {
     }
     if let Ok(n) = what.parse::<usize>() {
         let ids: Vec<String> = std::fs::read_to_string(listed_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        return ids.get(n.wrapping_sub(1)).cloned().ok_or_else(|| format!("the last list of `pensieve thoughts` has no thought {n}"));
+        return ids.get(n.wrapping_sub(1)).cloned().ok_or_else(|| format!("the last list of `pond thoughts` has no thought {n}"));
     }
     if what.is_empty() {
         return Err("give a number of the last list, a thought id (th_...), or words that describe the work".into());
@@ -181,7 +197,7 @@ fn open_thought(port: u16, what: &str, new: bool, print: bool) -> bool {
     let name = card["name"].as_str().unwrap_or("");
     let command = if new { card["start"].as_str() } else { card["resume"].as_str().or(card["start"].as_str()) };
     let Some(command) = command else {
-        eprintln!("Pensieve has no agent command for \"{name}\": its sessions are not from Claude Code or Codex.");
+        eprintln!("pond has no agent command for \"{name}\": its sessions are not from Claude Code or Codex.");
         return false;
     };
     if print {
@@ -201,7 +217,7 @@ fn open_thought(port: u16, what: &str, new: bool, print: bool) -> bool {
     }
 }
 
-/// `pensieve memory restore`. It writes no file itself: it asks the daemon on `port`.
+/// `pond memory restore`. It writes no file itself: it asks the daemon on `port`.
 fn memory_restore(port: u16, id: &str, version: Option<&str>) -> bool {
     let version = match version.map(str::parse::<u64>) {
         None => None,
@@ -228,9 +244,55 @@ fn memory_restore(port: u16, id: &str, version: Option<&str>) -> bool {
             false
         }
         Err(e) => {
-            eprintln!("Pensieve is not running on port {port}: {e}");
+            eprintln!("pond is not running on port {port}: {e}");
             false
         }
+    }
+}
+
+/// `pond export`: JSONL of all records, to `out` or stdout, and a summary on stderr. It reads index.db and the
+/// artifact store itself; it does not need the daemon and sends nothing on the network.
+fn export(since: Option<&str>, out: Option<&str>) -> bool {
+    let since = match since.map(chrono::DateTime::parse_from_rfc3339) {
+        None => None,
+        Some(Ok(t)) => Some(t.with_timezone(&chrono::Utc)),
+        Some(Err(e)) => {
+            eprintln!("--since takes an RFC 3339 time, such as 2026-12-01T00:00:00Z: {e}");
+            return false;
+        }
+    };
+    let opts = index::export::Opts { since };
+    match index::export::export(&store::data_dir(), &store::home(), env!("CARGO_PKG_VERSION"), &opts, out.map(std::path::Path::new)) {
+        Ok(summary) => {
+            eprintln!("{summary}");
+            true
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            false
+        }
+    }
+}
+
+/// The program's name before the rename. Install puts a link of this name next to the program for one release.
+const OLD_NAME: &str = "pensieve";
+const OLD_NAME_NOTE: &str = "pensieve is now pond. Use the pond command; the pensieve name goes away in the next release.";
+
+/// The program runs through the `pensieve` link.
+fn invoked_as_old_name() -> bool {
+    std::env::args_os().next().is_some_and(|a| std::path::Path::new(&a).file_name().is_some_and(|n| n == OLD_NAME))
+}
+
+/// The daemon moves the data folder of before the rename (~/.pensieve) to ~/.pond when install has not done it.
+/// A failure is not fatal: the data then stays in the old folder, which `store::data_dir` still finds.
+fn migrate_on_start() {
+    match store::migrate_default_data_dir() {
+        Err(e) => eprintln!("the data folder was not moved: {e}"),
+        Ok(store::Migration::Moved) => eprintln!("moved ~/{} to ~/{}; ~/{} is a link to it for one release",
+                                             store::LEGACY_DATA_DIR, store::DATA_DIR, store::LEGACY_DATA_DIR),
+        Ok(store::Migration::BothExist) => eprintln!("~/{} and ~/{} both exist; pond uses ~/{} and leaves ~/{} as it is",
+                                                 store::LEGACY_DATA_DIR, store::DATA_DIR, store::DATA_DIR, store::LEGACY_DATA_DIR),
+        Ok(store::Migration::NotNeeded) => {}
     }
 }
 
@@ -238,6 +300,11 @@ fn main() {
     // the prompt hook first, before any argument parsing, settings or engine: it must exit 0 within its deadline
     if std::env::args_os().nth(1).is_some_and(|a| a == "hook") {
         hook::client();
+    }
+    // before the options are read: each argument after `cloud` belongs to the add-on, also --data, --port and --help
+    if std::env::args_os().nth(1).is_some_and(|a| a == "cloud") {
+        let rest: Vec<std::ffi::OsString> = std::env::args_os().skip(2).collect();
+        std::process::exit(cloud::run(&rest));
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
@@ -256,11 +323,16 @@ fn main() {
     }
     if let Some(d) = opt("--data") {
         // SAFETY: set once at start, before any thread runs
-        unsafe { std::env::set_var("PENSIEVE_DATA", d) };
+        unsafe { std::env::set_var("POND_DATA", d) };
     }
-    let port: u16 = opt("--port").or_else(|| std::env::var("PENSIEVE_PORT").ok()).and_then(|v| v.parse().ok()).unwrap_or(8790);
+    let port: u16 = opt("--port").or_else(|| store::env_str("PORT")).and_then(|v| v.parse().ok()).unwrap_or(8790);
+    // SAFETY: isatty only reads the descriptor's state
+    let silent = items.is_empty() && unsafe { libc::isatty(0) } == 0;
+    if !silent && invoked_as_old_name() {
+        eprintln!("{OLD_NAME_NOTE}");
+    }
     let rest = items.get(1..).unwrap_or_default();
-    if matches!(items.first().map(String::as_str), Some("status" | "search" | "thoughts" | "recall" | "decisions")) {
+    if matches!(items.first().map(String::as_str), Some("status" | "search" | "thoughts" | "recall" | "decisions" | "export" | "artifacts" | "messages")) {
         // A command that only prints stops without a message when its reader closes the pipe (`| head`). The
         // commands that change something keep Rust's default, so that a closed pipe cannot stop them halfway.
         // SAFETY: set once at start, before any thread runs
@@ -300,15 +372,19 @@ fn main() {
         Some("memory") => match rest.first().map(String::as_str) {
             Some("restore") if rest.len() == 2 => memory_restore(port, &rest[1], opt("--version").as_deref()),
             _ => {
-                eprintln!("usage: pensieve memory restore <id> [--version N]");
+                eprintln!("usage: pond memory restore <id> [--version N]");
                 false
             }
         },
+        Some("artifacts") => artifact::cli_list(port, &rest.join(" ")),
+        Some("publish") => artifact::cli_publish(port, rest.first().map(String::as_str), opt("--title").as_deref(), opt("--id").as_deref()),
+        Some("messages") => bus::cli_list(opt("--repo").as_deref()),
+        Some("export") => export(opt("--since").as_deref(), opt("--out").as_deref()),
         Some("mcp") => {
             mcp::stdio(port, &opt("--scope").unwrap_or_else(|| "auto".into()));
             true
         }
-        Some("serve") => match server::run(port) {
+        Some("serve") => match { migrate_on_start(); server::run(port) } {
             Ok(()) => true,
             Err(e) => {
                 eprintln!("{e}");

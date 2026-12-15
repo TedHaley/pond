@@ -1,4 +1,4 @@
-# Publishes site/ and install.sh to https://pensieve.tools with GitHub Pages.
+# Publishes site/ and install.sh to https://pond.wiki with GitHub Pages.
 name: Pages
 
 on:

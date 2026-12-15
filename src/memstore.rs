@@ -71,7 +71,7 @@ CREATE INDEX IF NOT EXISTS work_state_thought ON work_state(thought_id, at);";
 /// A file that is gone, and a new file with the same bytes in the same folder, within this many seconds of each
 /// other are one rename.
 const RENAME_SECONDS: i64 = 10;
-/// A write of Pensieve's own is not stored again when the watch sees it this soon after.
+/// A write of pond's own is not stored again when the watch sees it this soon after.
 const RECENT: Duration = Duration::from_secs(10);
 
 /// True while the first import runs: the versions it stores are `import`, not `outside_create`.
@@ -114,7 +114,8 @@ fn recent_writes() -> &'static Mutex<HashMap<PathBuf, (String, Instant)>> {
     R.get_or_init(Default::default)
 }
 
-/// Pensieve wrote `sha` to `path` and stored its version: the watch event that follows is not a new version.
+/// Notes that this process wrote `sha` to `path` and stored its version: the watch event that follows is not a
+/// new version.
 pub fn note_write(path: &Path, sha: &str) {
     let mut r = lock(recent_writes());
     r.retain(|_, (_, t)| t.elapsed() < RECENT);
@@ -128,7 +129,7 @@ fn just_written(path: &Path, sha: &str) -> bool {
 /// What `observe` found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Seen {
-    /// The store already holds these bytes (or Pensieve just wrote them).
+    /// The store already holds these bytes (or pond just wrote them).
     Same,
     /// A file the store did not know (or knew as gone); `alias_of`: the id it was renamed from.
     Created { alias_of: Option<String> },
@@ -348,11 +349,15 @@ impl Found {
 /// Upsert a session's binding row: where it works, its transcript, and the connection it calls from. A connection
 /// belongs to one session at a time, so binding it here unbinds it from any other session.
 pub fn bind(db: &Db, session: &str, cwd: Option<&str>, transcript: Option<&str>, conn: Option<&str>) -> rusqlite::Result<()> {
+    bind_at(db, session, cwd, transcript, conn, now())
+}
+
+/// `bind` at a given time: `last_at` of the row says when the session was active last.
+pub fn bind_at(db: &Db, session: &str, cwd: Option<&str>, transcript: Option<&str>, conn: Option<&str>, at: i64) -> rusqlite::Result<()> {
     let session = raw_session(session);
     let cwd = cwd.filter(|c| !c.is_empty());
     let fam = cwd.and_then(|c| family::key(Path::new(c)));
     let conn = conn.filter(|c| !c.is_empty());
-    let at = now();
     db.tx(|t| {
         if let Some(c) = conn {
             t.execute("UPDATE session_bind SET conn = NULL WHERE conn = ?1 AND session_id <> ?2", params![c, session])?;
@@ -683,7 +688,7 @@ mod tests {
     }
 
     fn fixture(name: &str) -> Fixture {
-        let dir = std::env::temp_dir().join(format!("pensieve-memstore-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pond-memstore-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let home = dir.join("home");
         let mem = home.join(".claude/projects/-work-app/memory");
@@ -755,7 +760,7 @@ mod tests {
         assert_eq!(observe_in(&f.db, &f.ix, &p, opts), Ok(Seen::Edited));
         assert_eq!(observe_in(&f.db, &f.ix, &p, opts), Ok(Seen::Same));
 
-        // a write of Pensieve's own that it noted is not stored again
+        // a write of pond's own that it noted is not stored again
         let mine = file("the shortest answers", Some("s-origin"));
         std::fs::write(&p, &mine).unwrap();
         note_write(&p, &memory::sha256_hex(mine.as_bytes()));

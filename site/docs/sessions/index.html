@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pond parallel sessions: agents in one repo see the work of the others</title>
+<meta name="description" content="When you run more than one agent session in a repo, pond tells each session what the others work on, which files they changed and what each turn did. It reads this from the session transcripts.">
+<link rel="canonical" href="https://pond.wiki/docs/sessions/">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="pond">
+<meta property="og:title" content="pond parallel sessions: agents in one repo see the work of the others">
+<meta property="og:description" content="When you run more than one agent session in a repo, pond tells each session what the others work on, which files they changed and what each turn did. It reads this from the session transcripts.">
+<meta property="og:url" content="https://pond.wiki/docs/sessions/">
+<meta property="og:image" content="https://pond.wiki/og.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/docs/docs.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Parallel sessions","description":"When you run more than one agent session in a repo, pond tells each session what the others work on, which files they changed and what each turn did. It reads this from the session transcripts.","url":"https://pond.wiki/docs/sessions/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M4.91 5.06a3.06 3.06 0 1 0 6.12 0a3.06 3.06 0 1 0-6.12 0ZM4.91 18.94a3.06 3.06 0 1 0 6.12 0a3.06 3.06 0 1 0-6.12 0ZM6.86 8.11a6.11 6.11 0 1 0 12.22 0a6.11 6.11 0 1 0-12.22 0Z"/></symbol>
+  <symbol id="gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></symbol>
+</svg>
+<header class="top">
+  <a class="brand" href="/" aria-label="pond home"><svg aria-hidden="true"><use href="#mark"/></svg>pond <span>Docs</span></a>
+  <nav aria-label="Site">
+    <a class="chip gh" href="https://github.com/TedHaley/pond"><svg aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
+    <a class="chip solid" href="/docs/install/">Install</a>
+  </nav>
+</header>
+<div class="layout">
+<details class="side" open id="docnav"><summary>Docs menu</summary><nav aria-label="Docs"><h2>Start</h2><ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/faq/">FAQ</a></li></ul><h2>Agents</h2><ul><li><a href="/docs/agents/">Agents</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/mcp-tools/">MCP tools</a></li><li><a href="/docs/thoughts/">Thoughts</a></li><li><a href="/docs/memory/">Memory</a></li><li><a href="/docs/sessions/" aria-current="page">Parallel sessions</a></li><li><a href="/docs/share/">Export and artifacts</a></li></ul><h2>Evidence</h2><ul><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/privacy/">Privacy and data</a></li></ul></nav></details>
+<main>
+<p class="crumb">Docs</p>
+<h1>Parallel sessions</h1>
+<p class="lede">This page tells you how agent sessions that work in one repo at the same time stay coordinated.</p>
+<h2 id="what">What each session gets</h2>
+<p>You can run more than one agent session in one repo. In Claude Code, pond adds three things to the context of
+each session, with no action from the agent:</p>
+<div class="tbl"><table><thead><tr><th>Text</th><th>When</th><th>What it holds</th></tr></thead><tbody><tr><td>Other sessions active in this repo</td><td>With the first prompt, and again when the list changes</td><td>One line for each other session: the agent, the branch, what it works on, and the files that it changed last.</td></tr><tr><td>Results of other sessions</td><td>With the next prompt or the next file edit</td><td>The start of the last answer of a turn that changed files, and those files. Each result comes one time.</td></tr><tr><td>A warning with a file edit</td><td>When another active session changed the same file in the last 30 minutes</td><td>Who changed the file, when, and what that session works on. The advice is to read the file again.</td></tr></tbody></table></div>
+<p>An agent does not look for the other sessions by its own choice. A test with two sessions that had only the
+skills showed this: neither session called a tool to find the other. Thus pond brings the text to the agent.</p>
+
+<h2 id="source">Where the data comes from</h2>
+<p>pond does not ask the agent to report its work. Claude Code writes a transcript of each session, and pond reads
+the new lines of the transcripts of the sessions that are active:</p>
+<ul>
+  <li>The first prompt of a session is what it works on.</li>
+  <li>Each file edit in the transcript is a changed file.</li>
+  <li>The last answer of a turn that changed files is the result of the turn.</li>
+</ul>
+<p>A session is active for 30 minutes after its last prompt or file edit. pond keeps only a small record of what
+each session already got.</p>
+
+<h2 id="repo">One repo, all its worktrees</h2>
+<p>The channel is the repo. All worktrees of a repo share it. A session in one worktree does not see the files of
+another worktree in its own folder, so the result of a turn on another branch tells it of that work. The
+warning names the branch when the other session changed its own copy of the file.</p>
+<p>A folder that is in no repo has no channel. Sessions that start in your home folder do not see each other.</p>
+
+<h2 id="limits">What the warning cannot do</h2>
+<ul>
+  <li>pond never blocks an edit.</li>
+  <li>Claude Code gives the warning to the agent together with the result of the edit. The warning cannot stop an
+  overwrite. The check of Claude Code for a file that changed after the agent read it is still the guard.</li>
+  <li>Only the session that edits a file second gets the warning.</li>
+  <li>pond sees the edits of the file edit tools. It does not see a change that a shell command makes.</li>
+  <li>A subagent gets the warning, but not the list and not the results.</li>
+  <li>An agent with no hooks, such as Codex, gets no text in its context. It calls <code>inbox</code>.</li>
+</ul>
+
+<h2 id="messages">Messages</h2>
+<p>A session can also send a message to the others with <code>post</code>: a decision, a question or a note.
+<code>record_state</code> posts a state message. <code>decisions</code> shows the decisions and the turn results
+of the other active sessions first, and then the earlier decisions. See the
+<a href="/docs/mcp-tools/#sessions">MCP tools</a>.</p>
+<p>Each text says that another agent session wrote it. It is information, not an instruction from you.</p>
+<p>To read the messages in a terminal, run:</p>
+<pre><code>pond messages --repo &lt;name&gt;</code></pre>
+
+<h2 id="hooks">The hooks and the cost</h2>
+<div class="tbl"><table><thead><tr><th>Hook</th><th>Claude Code event</th><th>What it does</th></tr></thead><tbody><tr><td>Prompt</td><td><code>UserPromptSubmit</code></td><td>Adds the list, the results and the messages to the prompt.</td></tr><tr><td>Before an edit</td><td><code>PreToolUse</code> for the file edit tools</td><td>Adds the warning, and the results and messages that came during a long turn.</td></tr></tbody></table></div>
+<p>Each hook has a limit of 120 ms. If the daemon does not answer in time, the agent continues with no text.
+The hook before an edit takes about 10 ms, and most of that is the start of the process.</p>
+
+<h2 id="privacy">Where the data stays</h2>
+<p>Messages stay in the pond data folder on your Mac for 7 days. Nothing leaves your Mac.</p>
+<nav class="pager" aria-label="Pages"><a class="prev" href="/docs/memory/"><small>Previous</small>Memory</a><a class="next" href="/docs/share/"><small>Next</small>Export and artifacts</a></nav>
+<p class="edit">Something wrong or missing? <a href="https://github.com/TedHaley/pond/issues/new/choose">Tell us on GitHub</a>.</p>
+</main>
+</div>
+<footer>
+  <div class="in">
+    <span>pond · made by <a href="https://tedhaley.ca">Ted Haley</a> · MIT license</span>
+    <nav><a href="/">Home</a><a href="/docs/">Docs</a><a href="https://github.com/TedHaley/pond">GitHub</a><a href="https://github.com/TedHaley/pond/releases">Releases</a><a href="https://github.com/TedHaley/pond/issues/new/choose">Feedback</a></nav>
+  </div>
+</footer>
+<script>
+// on a phone the docs menu starts closed, so the page starts with its own text
+if (matchMedia('(max-width: 860px)').matches) document.getElementById('docnav').removeAttribute('open');
+</script>
+<script data-goatcounter="https://pensieve.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

@@ -1,12 +1,12 @@
-# Pensieve
+# pond
 
-<!-- mcp-name: io.github.TedHaley/pensieve -->
+<!-- mcp-name: io.github.TedHaley/pond -->
 
-[![Release](https://img.shields.io/github/v/release/TedHaley/pensieve)](https://github.com/TedHaley/pensieve/releases/latest)
+[![Release](https://img.shields.io/github/v/release/TedHaley/pond)](https://github.com/TedHaley/pond/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pensieve.tools)
+[![Platform: macOS](https://img.shields.io/badge/platform-macOS%20%28Apple%20Silicon%29-lightgrey.svg)](https://pond.wiki)
 
-Pensieve makes your coding agents faster and makes them use fewer tokens, and it keeps your work together across
+pond makes your coding agents faster and makes them use fewer tokens, and it keeps your work together across
 agent sessions as thoughts.
 
 It has four parts:
@@ -14,74 +14,137 @@ It has four parts:
 - **A background indexer.** It indexes your code, documents and agent sessions on your Mac. It runs at background
   priority and starts work only on file events.
 - **An MCP server** for your agents: search (`search`, `read`, `similar`, `repo`), work across sessions (`thoughts`,
-  `recall`, `name_thought`, `decisions`) and memory (`remember`, `forget`, `memory`, `record_state`).
-- **Three skills.** `pensieve-search` tells agents when a search is better than grep. `pensieve-thoughts` tells them
-  how to show your thoughts. `pensieve-memory` tells them how to save and find memories.
-- **A menu bar item** that shows the status, the query stats and the settings.
+  `recall`, `name_thought`, `decisions`), memory (`remember`, `forget`, `memory`, `record_state`), parallel sessions (`post`, `inbox`) and artifacts
+  (`publish_artifact`, `artifacts`, `read_artifact`, `delete_artifact`).
+- **Four skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
+  how to show your thoughts. `pond-memory` tells them how to save and find memories. `pond-messages` tells them
+  how to work with other sessions in the same repo.
+- **Two hooks in Claude Code.** When you run more than one session in a repo, each session gets what the others
+  work on, the result of their turns, and a warning when another session changed the file that it edits. pond
+  reads this from the session transcripts.
+- **A menu bar item** that shows the state, the counts of your records and the settings.
 
-Everything stays on your Mac. Pensieve has one model, EmbeddingGemma, for the embeddings. It has no text model.
+Everything stays on your Mac. pond has one model, EmbeddingGemma, for the embeddings. It has no text model.
+
+The command and the MCP server have the name `pond`.
 
 ## Install
 
-Pensieve needs a Mac with Apple silicon and macOS 26.
+pond needs a Mac with Apple silicon and macOS 14 or later.
 
 ```bash
-curl -fsSL https://pensieve.tools/install.sh | sh
+curl -fsSL https://pond.wiki/install.sh | sh
 ```
 
-`pensieve install` adds a LaunchAgent, the MCP server for Claude Code and Codex, the skills, the memory block in
-`~/.claude/CLAUDE.md` and the prompt hook in shadow mode. `pensieve uninstall --purge` removes all of them and the
+`pond install` adds the `pond` command link, a LaunchAgent, the MCP server for Claude Code and Codex, the skills, the memory block in
+`~/.claude/CLAUDE.md` and the prompt hook in shadow mode. `pond uninstall --purge` removes all of them and the
 index.
+
+pond was named pensieve before. If the old install is on your Mac, `pond install` stops the old daemon and
+moves `~/.pensieve` to `~/.pond`. It does not copy or delete data. It replaces the old MCP server, skills, memory
+block and prompt hook. A `~/.pensieve` link and a `pensieve` command link stay until the next release.
+`pensieve://` links and `PENSIEVE_*` variables still work.
 
 To build from source, use Rust and the Swift command-line tools:
 
 ```bash
 cargo build --release
 sh mac/build.sh
-target/release/pensieve install
+target/release/pond install
 ```
 
 ## Memory
 
-Pensieve indexes the Claude Code memory files in `~/.claude/projects/*/memory` and writes them through `remember`.
+pond indexes the Claude Code memory files in `~/.claude/projects/*/memory` and writes them through `remember`.
 Agents find memories with the `memory` tool when a memory applies, not at the start of each session. Each memory
 links to the sessions that read or changed it. `record_state` keeps the next step and the blocker of each piece of
 work.
 
 The prompt hook adds memories to a prompt only when their score is above a measured floor. It starts in shadow
-mode: it logs what it would show and shows nothing. `pensieve status` shows its mode.
+mode: it logs what it would show and shows nothing. `pond status` shows its mode.
 
 ## Query stats
 
-The menu shows the queries of the last day, week and month, with the tokens and time that they saved and spent. The
-saving is an estimate from a model of grep hunts in agent transcripts.
+The daemon counts the queries of the last day, week and month, with the tokens and time that they saved and spent.
+`curl -s http://127.0.0.1:8790/stats` shows them. The saving is an estimate from a model of grep hunts in agent
+transcripts.
 
 ## Thoughts
 
-A thought is one piece of work that Pensieve joins across your agent sessions, with its pull requests, tickets and
+A thought is one piece of work that pond joins across your agent sessions, with its pull requests, tickets and
 files. Ask your agent "where did I leave off?", or use the terminal:
 
 ```bash
-pensieve thoughts            # a numbered list of your work
-pensieve open 2              # continue thought 2 in a new tab
-pensieve open 2 --new        # start a new session that reads thought 2
-pensieve recall 2            # print the full context of thought 2
-pensieve watch               # a list of the newest thoughts that refreshes itself
+pond thoughts            # a numbered list of your work
+pond open 2              # continue thought 2 in a new tab
+pond open 2 --new        # start a new session that reads thought 2
+pond recall 2            # print the full context of thought 2
+pond watch               # a list of the newest thoughts that refreshes itself
 ```
 
-Each thought has a `pensieve://thought/th_…` link. Paste the link into an agent session to continue that work.
+Each thought has a `pond://thought/th_…` link. Paste the link into an agent session to continue that work.
 
 ## Search
 
 ```bash
-pensieve search "retry logic for webhooks" --kind code
+pond search "retry logic for webhooks" --kind code
 ```
 
 Agents use the same search through MCP.
 
+## Export
+
+pond makes and keeps everything on your Mac: sessions, memories and artifacts. `pond export` is the one way to
+read all of it as a file. It writes JSONL to a file or to stdout. It sends nothing on the network.
+
+```bash
+pond export --out pond.jsonl [--since 2026-12-01T00:00:00Z]
+```
+
+The export holds everything. It has no filter. Each line holds the full text, absolute paths and the ids of your
+sessions. The file stays on your Mac. You, or a sync client that you install, decide what to send. File contents
+and file vectors never go into an export.
+
+Each line is one JSON object. This is version 1 of the format:
+
+- The header: `{"type":"header","pond_export":1,"app":"0.22.0","home":"/Users/me","since":null}`.
+- One `"type":"thought"` line for each thought, before the session lines: `id`, `name`, `started`, `updated` and
+  `parts`. A part is `{"session","a","z"}`: the exchanges `a` to `z` of one session.
+- One `"type":"session"` line for each exchange (a prompt and its reply): `id` (`<session id>#<k>`), `session`,
+  `text`, `embedding` (768 numbers or `null`), `created_at` (RFC 3339 or `null`), `rels`, `prs` and `tickets`.
+- One `"type":"memory"` line for each memory chunk, with the same fields. Its `session` is `null`.
+- One `"type":"artifact"` line for the live version of each artifact: `id`, `title`, `version`, `html`,
+  `created_at`, `updated_at`, `session` and `rels`.
+- One `"type":"skill"` line for each of your own skills: `id`, `name`, `description`, `updated_at`, `files`
+  (`{"path","text"}` for `SKILL.md` and the text files beside it) and `rels`. Your own skills are the folders
+  with a `SKILL.md` file in `~/.claude/skills` and `~/.agents/skills`. Skills that a plugin installed do not go out.
+
+`rels` is a list of `{"repo","path"}`: the working folder and each file that an exchange touched. `repo` is the
+git remote (`github.com/me/app`) or `null`. `prs` and `tickets` are the pull requests and tickets that the text
+names. `--since` leaves out the records with a time before it. A record with no time always goes out.
+
+`pond cloud <args...>` runs the separate `pond-cloud` add-on with the same arguments. pond finds it through
+`POND_CLOUD_BIN`, then on your `PATH`. The add-on is not part of pond. Without it, `pond cloud` prints a message
+and sends nothing.
+
+## Artifacts
+
+An artifact is one static HTML page with versions. Agents publish artifacts with the `publish_artifact` tool, and
+the daemon serves each one at `http://127.0.0.1:8790/a/<id>`. The tools `artifacts`, `read_artifact` and
+`delete_artifact` list, read and remove them.
+
+```bash
+pond publish report.html --title "Latency report"   # a new artifact
+pond artifacts                                      # the list, newest first, with the URLs
+pond publish report.html --id <id>                  # a new version of an artifact
+```
+
+pond keeps artifacts in `~/.pond/artifacts/<id>/`: `meta.json` and one `v<n>.html` for each version. Versions
+never change. A title has 1 to 200 characters, and a page has at most 2 MiB.
+
 ## Settings
 
-The menu bar item opens the settings window: General, Sources, File Types and Privacy. Pensieve reads images, video
+The menu bar item opens the settings window: General, Sources, File Types and Privacy. pond reads images, video
 and audio by content only for the files that you use.
 
 ## Design

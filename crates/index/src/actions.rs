@@ -105,8 +105,7 @@ impl Index {
             }
             "file" => {
                 if rf.contains("/connections/") {
-                    let data = self.config().home.join(".pensieve");
-                    if let Some(doc) = self.docs_resolve_path(rf, &data) {
+                    if let Some(doc) = self.connection_doc(rf) {
                         return self.doc_item(doc, id);
                     }
                 }
@@ -311,10 +310,16 @@ impl Index {
         })
     }
 
+    /// The document of a connection file path in the data folder. Ids made before the rename to pond name the
+    /// path under ~/.pensieve.
+    fn connection_doc(&self, path: &str) -> Option<i64> {
+        [store::DATA_DIR, store::LEGACY_DATA_DIR].iter().find_map(|d| self.docs_resolve_path(path, &self.config().home.join(d)))
+    }
+
     /// Show the visualizer: in the Mac app when it is installed, else in the browser at `port`.
     pub fn visualize(&self, id: Option<&str>, view: Option<&str>, port: u16) -> Value {
         let q: Vec<String> = [("id", id), ("view", view)].iter().filter_map(|(k, v)| v.map(|v| format!("{k}={}", quote_plus(v)))).collect();
-        let app = format!("pensieve://visualize{}", if q.is_empty() { String::new() } else { format!("?{}", q.join("&")) });
+        let app = format!("pond://visualize{}", if q.is_empty() { String::new() } else { format!("?{}", q.join("&")) });
         if open_url(&app) {
             return json!({"ok": true, "where": "app"});
         }
@@ -500,7 +505,7 @@ impl Index {
             v.into_iter().filter(|x| self.scope_contains(scope, x["id"].as_str().unwrap_or(""))).take(limit).collect()
         };
         if kind == "doc" || (kind == "file" && rf.contains("/connections/")) {
-            let doc = if kind == "doc" { rf.parse().ok() } else { self.docs_resolve_path(rf, &self.config().home.join(".pensieve")) };
+            let doc = if kind == "doc" { rf.parse().ok() } else { self.connection_doc(rf) };
             let doc = doc.ok_or_else(|| not_found(id))?;
             return Ok(keep(self.docs_similar(doc, limit * 3)));
         }
@@ -564,7 +569,7 @@ mod tests {
 
     #[test]
     fn a_chunk_is_read_at_a_git_ref_in_its_own_class() {
-        let dir = std::env::temp_dir().join(format!("pensieve-ref-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pond-ref-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(&dir).args(args).output().expect("git").status.success());

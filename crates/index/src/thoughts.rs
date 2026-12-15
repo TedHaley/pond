@@ -63,6 +63,10 @@ const PROMPT_CHARS: usize = 1500;
 const REPLY_HEAD: usize = 1500;
 const REPLY_TAIL: usize = 900;
 const BRIEF_CHARS: usize = 16_000;
+/// The longest reply that a link to one exchange gives in full.
+const EXCHANGE_CHARS: usize = 12_000;
+/// A link to one exchange also shows the prompts of this many exchanges before it and after it.
+const EXCHANGE_AROUND: i64 = 2;
 /// Claude Code starts a compacted session with this prompt. It is a summary, not the user's words.
 const CONTINUED: &str = "This session is being continued from a previous conversation";
 
@@ -347,8 +351,8 @@ struct Part {
     hi: usize,
 }
 
-static PULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)").expect("regex"));
-static TICKET_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https://[\w.-]+/browse/([A-Z][A-Z0-9]{1,9}-\d{1,6})\b").expect("regex"));
+pub(crate) static PULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)").expect("regex"));
+pub(crate) static TICKET_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https://[\w.-]+/browse/([A-Z][A-Z0-9]{1,9}-\d{1,6})\b").expect("regex"));
 static NAME_KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9])([a-z][a-z0-9]{1,9})-(\d{1,6})(?:$|[^0-9])").expect("regex"));
 pub(crate) static TICKET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b([A-Z][A-Z0-9]{1,9})-\d{1,6}\b").expect("regex"));
 /// Names of standards and models that have the form of a ticket key, such as UTF-8.
@@ -442,10 +446,10 @@ fn resume_command(session_id: &str, folder: &str) -> Option<String> {
     SESSION_ID.is_match(&id).then(|| format!("cd {} && {bin} {id}", quote(folder)))
 }
 
-/// The link to a thought, for the user to paste into an agent session or into `pensieve open`.
-pub const THOUGHT_LINK: &str = "pensieve://thought/";
-/// The link to one session, such as `pensieve://session/claude:<uuid>`.
-pub const SESSION_LINK: &str = "pensieve://session/";
+/// The link to a thought, for the user to paste into an agent session or into `pond open`.
+pub const THOUGHT_LINK: &str = "pond://thought/";
+/// The link to one session, such as `pond://session/claude:<uuid>`.
+pub const SESSION_LINK: &str = "pond://session/";
 
 /// What a pasted link names.
 #[derive(Debug, PartialEq)]
@@ -454,16 +458,31 @@ pub enum Link {
     Session(String),
 }
 
-/// The thought or session that the first Pensieve link in `text` names. The text can hold other words around it.
+/// The link scheme of pensieve, the old name of pond. Links of that scheme are still read.
+pub const LEGACY_SCHEME: &str = "pensieve://";
+
+/// The thought or session that the first pond link (or pensieve link) in `text` names. The text can hold other
+/// words around it.
 pub fn link(text: &str) -> Option<Link> {
-    let at = text.find("pensieve://")?;
+    let at = ["pond://", LEGACY_SCHEME].iter().filter_map(|s| text.find(s)).min()?;
     let rest = &text[at..];
     let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '`' | '"' | '\'' | ')' | ']' | '>' | '<')).unwrap_or(rest.len());
     let url = rest[..end].trim_end_matches(['.', ',', ';']);
+    let renamed = url.strip_prefix(LEGACY_SCHEME).map(|r| format!("pond://{r}"));
+    let url = renamed.as_deref().unwrap_or(url);
     if let Some(id) = url.strip_prefix(THOUGHT_LINK).filter(|id| id.starts_with("th_")) {
         return Some(Link::Thought(id.to_string()));
     }
-    url.strip_prefix(SESSION_LINK).filter(|s| s.contains(':')).map(|s| Link::Session(s.to_string()))
+    url.strip_prefix(SESSION_LINK).map(|s| s.split('#').next().unwrap_or(s)).filter(|s| s.contains(':'))
+        .map(|s| Link::Session(s.to_string()))
+}
+
+/// The session and the exchange that a link to one exchange names, such as `pond://session/claude:<uuid>#12`.
+pub fn exchange_link(text: &str) -> Option<(String, i64)> {
+    let Some(Link::Session(sid)) = link(text) else { return None };
+    let at = text.find(&format!("{sid}#"))? + sid.len() + 1;
+    let digits: String = text[at..].chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok().map(|k| (sid, k))
 }
 
 /// The shell command that starts a new session of the same agent on a thought. The prompt tells the agent to read
@@ -474,7 +493,7 @@ fn start_command(session_id: &str, folder: &str, id: &str, name: &str) -> Option
         "codex" => "codex",
         _ => return None,
     };
-    let prompt = format!("Continue my earlier work \"{name}\". First call the Pensieve `recall` tool with the thought {id}. \
+    let prompt = format!("Continue my earlier work \"{name}\". First call the pond `recall` tool with the thought {id}. \
                           Then tell me in two sentences where the work is.");
     let cd = if Path::new(folder).is_dir() { format!("cd {} && ", quote(folder)) } else { String::new() };
     Some(format!("{cd}{bin} {}", quote(&prompt)))
@@ -1046,6 +1065,53 @@ impl Index {
 
     /// A whole session as Markdown for an agent that picks it up: each of its parts in time order, with the thought
     /// that the part belongs to. The oldest parts lose their details first when the text is too long.
+    /// One exchange of a session as Markdown: its prompt and its reply in full (up to EXCHANGE_CHARS), the prompts
+    /// just before and after it, and the thought that holds it. A link with `#k` gives this text.
+    pub fn exchange_brief(&self, sid: &str, k: i64) -> Option<String> {
+        let (title, folder): (String, String) = self.db.read(|c| c.query_row(
+            "SELECT COALESCE(title, ''), COALESCE(project, '') FROM sessions WHERE id=?", [sid], |r| Ok((r.get(0)?, r.get(1)?)))).ok()?;
+        let ex: Vec<(i64, String, String, String)> = self.db.read(|c| {
+            let mut st = c.prepare("SELECT k, COALESCE(ts, ''), COALESCE(prompt, ''), COALESCE(reply, '') FROM exchanges \
+                                    WHERE session_id=? AND k>=? AND k<=? ORDER BY k")?;
+            let r = st.query_map(params![sid, k - EXCHANGE_AROUND, k + EXCHANGE_AROUND],
+                                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.flatten().collect();
+            Ok(r)
+        }).unwrap_or_default();
+        let (_, ts, prompt, reply) = ex.iter().find(|e| e.0 == k)?;
+        let thought: Option<(String, String)> = self.db.read(|c| c.query_row(
+            "SELECT p.thought_id, COALESCE(t.name, t.auto_name, '') FROM thought_parts p LEFT JOIN thoughts t ON t.id = p.thought_id \
+             WHERE p.session_id=? AND p.a<=? AND p.z>?", params![sid, k, k], |r| Ok((r.get(0)?, r.get(1)?)))).ok();
+        let title = if title.is_empty() { "Untitled session" } else { title.as_str() };
+        let mut b = format!("# Exchange {k} of session: {title}\n\nSession `{sid}` in {folder}, {}.", cut(ts, 16).replace('T', " "));
+        if let Some((tid, name)) = thought {
+            b.push_str(&format!(" It is part of thought {tid} \"{name}\"."));
+        }
+        if let Some(c) = resume_command(sid, &folder) {
+            b.push_str(&format!(" The user can resume the session itself in a terminal with `{c}`; it opens at the session's end."));
+        }
+        let quote = |t: &str| t.trim().replace('\n', "\n> ");
+        let before: Vec<_> = ex.iter().filter(|e| e.0 < k).collect();
+        if !before.is_empty() {
+            b.push_str("\n\nPrompts before it:\n");
+            for e in before {
+                b.push_str(&format!("- {}: {}\n", e.0, cut(&e.2.replace('\n', " "), 300)));
+            }
+        }
+        b.push_str(&format!("\n\n## Prompt\n\n> {}\n\n## Reply\n\n> {}\n", quote(prompt), quote(&cut(reply, EXCHANGE_CHARS))));
+        if reply.chars().count() > EXCHANGE_CHARS {
+            b.push_str("\n(The reply is longer; the rest is cut.)\n");
+        }
+        let after: Vec<_> = ex.iter().filter(|e| e.0 > k).collect();
+        if !after.is_empty() {
+            b.push_str("\nPrompts after it:\n");
+            for e in after {
+                b.push_str(&format!("- {}: {}\n", e.0, cut(&e.2.replace('\n', " "), 300)));
+            }
+        }
+        b.push_str(&format!("\nrecall {SESSION_LINK}{sid} gives the whole session.\n"));
+        Some(b)
+    }
+
     pub fn session_brief(&self, sid: &str) -> Option<String> {
         let (title, folder): (String, String) = self.db.read(|c| c.query_row(
             "SELECT COALESCE(title, ''), COALESCE(project, '') FROM sessions WHERE id=?", [sid], |r| Ok((r.get(0)?, r.get(1)?)))).ok()?;
@@ -1093,17 +1159,20 @@ impl Index {
         format!("\n{}\n", cut(chunks.join("\n").trim(), BRIEF_CHARS))
     }
 
-    /// What the recall tool answers for `what`: a pasted pensieve:// link, a session id in the forms that search
+    /// What the recall tool answers for `what`: a pasted pond:// link, a session id in the forms that search
     /// gives (`session:claude:<uuid>`, `session:claude:memory/<folder>/<stem>`, `claude:<uuid>`), a thought id
     /// (th_...), or words that describe the work. Errors when `what` is empty or names nothing.
     pub fn recall(&self, what: &str) -> Result<String, String> {
         let what = what.trim();
         if what.is_empty() {
-            return Err("recall needs a thought: a thought id (th_...), a pensieve:// link, a session id, or words that \
+            return Err("recall needs a thought: a thought id (th_...), a pond:// link, a session id, or words that \
                         describe the work".into());
         }
+        if let Some((sid, k)) = exchange_link(what) {
+            return self.exchange_brief(&sid, k).ok_or_else(|| format!("pond has no exchange {k} in session {sid}"));
+        }
         let id = match link(what) {
-            Some(Link::Session(sid)) => return self.session_brief(&sid).ok_or_else(|| format!("Pensieve has no session {sid}")),
+            Some(Link::Session(sid)) => return self.session_brief(&sid).ok_or_else(|| format!("pond has no session {sid}")),
             Some(Link::Thought(id)) => id,
             None => what.to_string(),
         };
@@ -1113,7 +1182,7 @@ impl Index {
                 return Ok(b);
             }
             if id.starts_with("session:") {
-                return Err(format!("Pensieve has no session {sid}"));
+                return Err(format!("pond has no session {sid}"));
             }
             if id.starts_with("th_") {
                 return self.thought_brief(&id).ok_or_else(|| format!("no thought {id}"));
@@ -1298,12 +1367,41 @@ mod tests {
 
     #[test]
     fn link_finds_the_thought_or_session_in_pasted_text() {
-        assert_eq!(link("pensieve://thought/th_ab12"), Some(Link::Thought("th_ab12".into())));
+        assert_eq!(link("pond://thought/th_ab12"), Some(Link::Thought("th_ab12".into())));
+        assert_eq!(link("continue `pond://thought/th_ab12`."), Some(Link::Thought("th_ab12".into())));
+        assert_eq!(link("pond://session/claude:1f2e-33"), Some(Link::Session("claude:1f2e-33".into())));
+        assert_eq!(link("pond://thought/x"), None);
+        assert_eq!(link("pond://session/abc"), None);
+        // links of the name before the rename
         assert_eq!(link("continue `pensieve://thought/th_ab12`."), Some(Link::Thought("th_ab12".into())));
         assert_eq!(link("pensieve://session/claude:1f2e-33"), Some(Link::Session("claude:1f2e-33".into())));
         assert_eq!(link("pensieve://thought/x"), None);
-        assert_eq!(link("pensieve://session/abc"), None);
+        assert_eq!(link("see pensieve://session/claude:a then pond://thought/th_b"), Some(Link::Session("claude:a".into())));
         assert_eq!(link("th_ab12"), None);
+    }
+
+    #[test]
+    fn a_link_to_an_exchange_gives_that_exchange_and_its_neighbours() {
+        assert_eq!(link("pond://session/claude:1f2e-33#4"), Some(Link::Session("claude:1f2e-33".into())));
+        assert_eq!(exchange_link("see `pond://session/claude:1f2e-33#4`."), Some(("claude:1f2e-33".into(), 4)));
+        assert_eq!(exchange_link("pensieve://session/claude:1f2e-33#12"), Some(("claude:1f2e-33".into(), 12)));
+        assert_eq!(exchange_link("pond://session/claude:1f2e-33"), None);
+        assert_eq!(exchange_link("pond://session/claude:1f2e-33#x"), None);
+
+        let ix = testing::index();
+        let mut turns = PARSER.to_vec();
+        turns.extend(DEPLOY);
+        add(&ix, &session("claude:aaaaaaaa", "Parser grammar", &turns));
+        ix.thoughts_rebuild(60.0, &|_| {});
+        let one = ix.recall("pond://session/claude:aaaaaaaa#1").unwrap();
+        assert!(one.starts_with("# Exchange 1 of session: Parser grammar"), "{one}");
+        assert!(one.contains("> now add a test for the parser grammar"), "{one}");
+        assert!(one.contains("> added the parser grammar test"), "{one}");
+        assert!(one.contains("Prompts before it:\n- 0: the parser drops tokens"), "{one}");
+        assert!(one.contains("Prompts after it:\n- 2: deploy the kubernetes cluster"), "{one}");
+        assert!(one.contains("It is part of thought th_"), "{one}");
+        assert!(ix.recall("pond://session/claude:aaaaaaaa#99").unwrap_err().contains("no exchange 99"));
+        assert!(ix.recall("pond://session/claude:aaaaaaaa").unwrap().starts_with("# Session: Parser grammar"));
     }
 
     #[test]
@@ -1321,6 +1419,7 @@ mod tests {
         assert!(ix.recall("   ").is_err());
         let memory = ix.recall("session:claude:memory/-work-app/style").unwrap();
         assert!(memory.contains("Use tabs, never spaces."), "{memory}");
+        assert_eq!(ix.recall("pond://session/claude:memory/-work-app/style").unwrap(), memory);
         assert_eq!(ix.recall("pensieve://session/claude:memory/-work-app/style").unwrap(), memory);
         let brief = ix.recall("claude:aaaaaaaa").unwrap();
         assert!(brief.starts_with("# Session: Parser grammar"), "{brief}");

@@ -1,6 +1,6 @@
-//! The daemon: a local HTTP server. POST /mcp is the MCP server, POST /hook/prompt is the Claude Code prompt hook
-//! (src/hook.rs), GET /status is for `pensieve status`, GET /stats
-//! is the query stats of the menu bar, and the /thoughts and /thought routes are for the panel (mac/). It answers only requests from this Mac. The index opens on a thread of its own, so the server answers from the first second.
+//! The daemon: a local HTTP server for the MCP server, the Claude Code hooks, `pond status`, the menu bar, the
+//! pages of artifacts and the panel (mac/). It answers only requests from this Mac. The index opens on a thread of
+//! its own, so the server answers from the first second.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -72,7 +72,7 @@ fn read_request(stream: &TcpStream) -> Option<Result<Request, (u16, String)>> {
     }
     let origin_ok = origin.as_deref().is_none_or(|o| o.split_once("://").is_some_and(|(_, h)| local_host(h.split('/').next().unwrap_or(""))));
     if !local_host(&host) || !origin_ok {
-        return Some(Err((403, "Pensieve only answers requests from this Mac".into())));
+        return Some(Err((403, "pond only answers requests from this Mac".into())));
     }
     let mut body = vec![0; len.min(8 << 20)];
     r.read_exact(&mut body).ok()?;
@@ -89,11 +89,21 @@ fn write_reply(mut s: TcpStream, code: u16, body: Option<Value>) {
     let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(&body));
 }
 
+/// The reply for an artifact page. The `sandbox` policy gives the page an origin of its own, so its scripts
+/// cannot call the routes of the daemon. `nosniff` keeps the browser from reading the page as another type.
+fn write_page(mut s: TcpStream, html: &str) {
+    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
+                        Content-Security-Policy: sandbox allow-scripts allow-popups allow-forms\r\n\
+                        X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", html.len());
+    let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(html.as_bytes()));
+}
+
 fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
     match (req.method.as_str(), req.path.as_str()) {
         ("POST", "/mcp") => {
             let q = |k: &str| req.query.get(k).cloned().unwrap_or_default();
-            let conn = mcp::Conn { scope: q("scope"), cwd: q("cwd"), client: q("client"), id: q("conn") };
+            let conn = mcp::Conn { scope: q("scope"), cwd: q("cwd"), client: q("client"), id: q("conn"),
+                                   pids: crate::agentpid::parse(&q("pids")) };
             let Ok(msg) = serde_json::from_slice::<Value>(&req.body) else {
                 return (400, Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "parse error"}})));
             };
@@ -108,6 +118,8 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
             }
         }
         ("POST", "/hook/prompt") => crate::hook::serve(&req.body, engine),
+        ("POST", path) if path.strip_prefix("/hook/").is_some_and(|e| crate::hook::events::EVENTS.contains(&e)) =>
+            crate::hook::events::serve(&path["/hook/".len()..], &req.body),
         ("GET", "/status") => (200, Some(match engine {
             Some(e) => e.status(),
             None => json!({"opening": true}),
@@ -119,11 +131,11 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
                 Ok(v) => (200, Some(v)),
                 Err(m) => (400, Some(json!({"detail": m}))),
             },
-            (None, _) => (400, Some(json!({"detail": "Pensieve opens its index. Try again in a moment."}))),
+            (None, _) => (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))),
             (_, None) => (400, Some(json!({"detail": "the body must be a JSON object of settings"}))),
         },
         ("POST", "/memory/restore") => {
-            let Some(e) = engine else { return (400, Some(json!({"detail": "Pensieve opens its index. Try again in a moment."}))) };
+            let Some(e) = engine else { return (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))) };
             let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
             match crate::remember::http_restore(e, &body) {
                 Ok(v) => (200, Some(v)),
@@ -136,6 +148,7 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
 
 pub fn run(port: u16) -> std::io::Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
+    crate::artifact::set_port(port);
     let engine: Arc<OnceLock<Arc<Engine>>> = Arc::new(OnceLock::new());
     let slot = engine.clone();
     if let Err(e) = crate::media::ensure() {
@@ -148,14 +161,21 @@ pub fn run(port: u16) -> std::io::Result<()> {
         }
         Err(err) => eprintln!("cannot open the index: {err}"),
     })?;
-    eprintln!("pensieve {} on 127.0.0.1:{port}", env!("CARGO_PKG_VERSION"));
+    eprintln!("pond {} on 127.0.0.1:{port}", env!("CARGO_PKG_VERSION"));
     for stream in listener.incoming().flatten() {
         let engine = engine.clone();
         let _ = std::thread::Builder::new().name("request".into()).spawn(move || {
             match read_request(&stream) {
                 Some(Ok(req)) => {
-                    let (code, body) = route(&req, engine.get());
-                    write_reply(stream, code, body);
+                    let page = req.path.strip_prefix("/a/").filter(|_| req.method == "GET").map(|rest| crate::artifact::page(rest, &req.query));
+                    match page {
+                        Some(Some(html)) => write_page(stream, &html),
+                        Some(None) => write_reply(stream, 404, Some(json!({"detail": "no such artifact or version"}))),
+                        None => {
+                            let (code, body) = route(&req, engine.get());
+                            write_reply(stream, code, body);
+                        }
+                    }
                 }
                 Some(Err((code, msg))) => write_reply(stream, code, Some(json!({"detail": msg}))),
                 None => {}

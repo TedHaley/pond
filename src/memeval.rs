@@ -1,7 +1,7 @@
 //! The measured eval of the memory ranker (spec 13.2, evals A, B, D, E): a dump of every memory's raw scores for
 //! each query of a labelled set, which a script then sweeps offline. Runs only by hand, on a copy of the data:
 //!
-//! PENSIEVE_DATA=<copy of ~/.pensieve> PENSIEVE_EVAL_IN=<queries.jsonl> PENSIEVE_EVAL_OUT=<scores.jsonl> \
+//! POND_DATA=<copy of ~/.pond> POND_EVAL_IN=<queries.jsonl> POND_EVAL_OUT=<scores.jsonl> \
 //!   cargo test --release -- --ignored memeval::dump --nocapture
 //!
 //! Each input line: `{"qid", "kind": "hook"|"tool"|"dup", "cwd"?, "folder"?, "text"}`. A hook query is embedded as
@@ -21,10 +21,10 @@ use serde_json::{Value, json};
 #[test]
 #[ignore]
 fn dump() {
-    let (Ok(inp), Ok(out)) = (std::env::var("PENSIEVE_EVAL_IN"), std::env::var("PENSIEVE_EVAL_OUT")) else {
-        panic!("set PENSIEVE_DATA, PENSIEVE_EVAL_IN and PENSIEVE_EVAL_OUT");
+    let (Some(inp), Some(out)) = (store::env_str("EVAL_IN"), store::env_str("EVAL_OUT")) else {
+        panic!("set POND_DATA, POND_EVAL_IN and POND_EVAL_OUT");
     };
-    assert!(std::env::var_os("PENSIEVE_DATA").is_some(), "PENSIEVE_DATA must name a copy of the data");
+    assert!(store::env("DATA").is_some(), "POND_DATA must name a copy of the data");
     let e = crate::engine::Engine::open().expect("engine");
     e.gemma.model().expect("model");
     let ix = &e.ix;

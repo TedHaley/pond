@@ -12,17 +12,17 @@ import pages_c  # noqa: F401
 import pages_d  # noqa: F401
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "site" / "docs"
-SITE = "https://pensieve.tools"
+SITE = "https://pond.wiki"
 by = {p["slug"]: p for p in pages_a.PAGES}
 
 GROUPS = [
     ("Start", ["", "install", "faq"]),
     ("Agents", ["agents"]),
-    ("Reference", ["mcp-tools", "thoughts", "memory"]),
+    ("Reference", ["mcp-tools", "thoughts", "memory", "sessions", "share"]),
     ("Evidence", ["benchmark", "privacy"]),
 ]
 CLIENT_SLUGS = [s for s in by if s.startswith("agents/")]
-ORDER = ["", "install", "agents", *CLIENT_SLUGS, "mcp-tools", "thoughts", "memory", "benchmark", "privacy", "faq"]
+ORDER = ["", "install", "agents", *CLIENT_SLUGS, "mcp-tools", "thoughts", "memory", "sessions", "share", "benchmark", "privacy", "faq"]
 assert sorted(ORDER) == sorted(by), set(by) ^ set(ORDER)
 
 
@@ -70,8 +70,8 @@ def render(p):
     canon = SITE + url(slug)
     crumb = p["crumb"]
     ld = ('{"@context":"https://schema.org","@type":"TechArticle","headline":' + _j(p["h1"]) + ',"description":' + _j(p["desc"]) +
-          ',"url":' + _j(canon) + ',"isPartOf":{"@type":"WebSite","name":"Pensieve","url":"https://pensieve.tools/"},'
-          '"about":{"@type":"SoftwareApplication","name":"Pensieve","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}')
+          ',"url":' + _j(canon) + ',"isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},'
+          '"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}')
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -84,11 +84,11 @@ def render(p):
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="Pensieve">
+<meta property="og:site_name" content="pond">
 <meta property="og:title" content="{escape(p["title"])}">
 <meta property="og:description" content="{escape(p["desc"])}">
 <meta property="og:url" content="{canon}">
-<meta property="og:image" content="https://pensieve.tools/og.png?v=2">
+<meta property="og:image" content="https://pond.wiki/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -100,9 +100,9 @@ def render(p):
 <body>
 {MARK}
 <header class="top">
-  <a class="brand" href="/" aria-label="Pensieve home"><svg aria-hidden="true"><use href="#mark"/></svg>Pensieve <span>Docs</span></a>
+  <a class="brand" href="/" aria-label="pond home"><svg aria-hidden="true"><use href="#mark"/></svg>pond <span>Docs</span></a>
   <nav aria-label="Site">
-    <a class="chip gh" href="https://github.com/TedHaley/pensieve"><svg aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
+    <a class="chip gh" href="https://github.com/TedHaley/pond"><svg aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
     <a class="chip solid" href="/docs/install/">Install</a>
   </nav>
 </header>
@@ -114,13 +114,13 @@ def render(p):
 <p class="lede">{p["lede"]}</p>
 {p["body"].strip()}
 {pager(slug)}
-<p class="edit">Something wrong or missing? <a href="https://github.com/TedHaley/pensieve/issues/new/choose">Tell us on GitHub</a>.</p>
+<p class="edit">Something wrong or missing? <a href="https://github.com/TedHaley/pond/issues/new/choose">Tell us on GitHub</a>.</p>
 </main>
 </div>
 <footer>
   <div class="in">
-    <span>Pensieve · made by <a href="https://tedhaley.ca">Ted Haley</a> · MIT license</span>
-    <nav><a href="/">Home</a><a href="/docs/">Docs</a><a href="https://github.com/TedHaley/pensieve">GitHub</a><a href="https://github.com/TedHaley/pensieve/releases">Releases</a><a href="https://github.com/TedHaley/pensieve/issues/new/choose">Feedback</a></nav>
+    <span>pond · made by <a href="https://tedhaley.ca">Ted Haley</a> · MIT license</span>
+    <nav><a href="/">Home</a><a href="/docs/">Docs</a><a href="https://github.com/TedHaley/pond">GitHub</a><a href="https://github.com/TedHaley/pond/releases">Releases</a><a href="https://github.com/TedHaley/pond/issues/new/choose">Feedback</a></nav>
   </div>
 </footer>
 <script>

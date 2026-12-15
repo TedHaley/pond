@@ -1,12 +1,12 @@
 {
-  "name": "pensieve",
+  "name": "pond",
   "version": "0.22.0",
-  "description": "Pensieve for Claude Code: search across your repos, documents and agent sessions, and your work across sessions as thoughts (MCP server), with the skills for search and thoughts. Needs the `pensieve` command on this Mac.",
+  "description": "pond for Claude Code: search across your repos, documents and agent sessions, and your work across sessions as thoughts (MCP server), with the skills for search and thoughts. Needs the `pond` command on this Mac.",
   "author": {
     "name": "Ted Haley"
   },
-  "homepage": "https://github.com/TedHaley/pensieve",
-  "repository": "https://github.com/TedHaley/pensieve",
+  "homepage": "https://github.com/TedHaley/pond",
+  "repository": "https://github.com/TedHaley/pond",
   "license": "MIT",
   "keywords": [
     "search",
@@ -17,8 +17,8 @@
   ],
   "skills": "./static/integrations/skills/",
   "mcpServers": {
-    "pensieve": {
-      "command": "${HOME}/.local/bin/pensieve",
+    "pond": {
+      "command": "${HOME}/.local/bin/pond",
       "args": [
         "mcp"
       ]

@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use index::{Config, Embed};
 
 use super::*;
+use crate::bus::sim::Sim;
 
 /// Words hashed into a unit vector, so that texts that share words are near; `floor` is its prompt floor.
 struct Words {
@@ -76,7 +77,7 @@ impl Drop for Fixture {
 impl Fixture {
     fn new(name: &str, floor: Option<f32>) -> Fixture {
         // /tmp, so that a project folder's name decodes back to its path
-        let dir = PathBuf::from("/tmp").canonicalize().unwrap().join(format!("pensieve-hook-{name}-{}", std::process::id()));
+        let dir = PathBuf::from("/tmp").canonicalize().unwrap().join(format!("pond-hook-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let home = dir.join("home");
         let app = home.join("work/app");
@@ -103,7 +104,16 @@ impl Fixture {
     }
 
     fn run(&self, model: &Model, mode: HookMode, body: &[u8]) -> Outcome {
-        let env = Env { ix: &self.ix, model, mode, cards: 2, home: &self.home };
+        let env = Env { ix: &self.ix, model, mode, cards: 2, home: &self.home, bus: None };
+        handle(body, Some(&env), Instant::now())
+    }
+
+    fn sim(&self) -> Sim {
+        Sim::over(self.dir.clone())
+    }
+
+    fn run_with_bus(&self, bus: &store::Db, s: &Sim, mode: HookMode, body: &[u8]) -> Outcome {
+        let env = Env { ix: &self.ix, model: &Model::new(true), mode, cards: 2, home: &self.home, bus: Some((bus, Some(&s.binds))) };
         handle(body, Some(&env), Instant::now())
     }
 }
@@ -247,7 +257,7 @@ fn a_card_left_out_for_room_is_not_recorded_as_shown() {
     f.ix.sync_sessions(None, None, &|_| {});
     assert_eq!(f.ix.mem_cache().len(), 5);
     let m = Model::new(true);
-    let env = Env { ix: &f.ix, model: &m, mode: HookMode::On, cards: 3, home: &f.home };
+    let env = Env { ix: &f.ix, model: &m, mode: HookMode::On, cards: 3, home: &f.home, bus: None };
     let prompt = format!("which rule covers {words} today");
     let o = handle(&f.body("room-1", &prompt), Some(&env), Instant::now());
     assert_eq!(o.code, 200, "{:?}", o.log.reason);
@@ -280,6 +290,114 @@ fn a_client_with_no_time_left_gets_nothing_and_nothing_is_recorded() {
 }
 
 #[test]
+fn on_adds_the_messages_of_other_agents_one_time() {
+    const PLAIN: &str = "please rename this variable to something clearer now";
+    let f = Fixture::new("bus", Some(0.3));
+    let s = f.sim();
+    let bus = crate::bus::open(&f.dir.join("bus.db")).unwrap();
+    let repo = s.repo();
+    let from = crate::bus::Reader { session: Some("bus-a".into()), ..Default::default() };
+    let post = |text: &str| crate::bus::post(&bus, &crate::bus::Post {
+        from: &from, repo: &repo, client: "claude-code", kind: "decision", text, files: vec!["src/retry.rs".into()],
+        branch: Some("main".into()), reply_to: None,
+    }, store::now() as i64).unwrap();
+    post("the retry queue uses backoff");
+    for session in ["bus-a", "bus-b"] {
+        s.prompt(session, PLAIN, store::now() as i64);
+    }
+    // off shows nothing, and a prompt that the skip rules leave out gets nothing
+    let o = f.run_with_bus(&bus, &s, HookMode::Off, &f.body("bus-b", PLAIN));
+    assert_eq!((o.code, o.body.is_none(), o.log.messages), (204, true, 0));
+    // shadow holds back memory cards only
+    let o = f.run_with_bus(&bus, &s, HookMode::Shadow, &f.body("bus-shadow", PLAIN));
+    assert_eq!((o.code, o.log.messages), (200, 1));
+    let mut sub: Value = serde_json::from_slice(&f.body("bus-b", PLAIN)).unwrap();
+    sub["agent_id"] = json!("agent-1");
+    let o = f.run_with_bus(&bus, &s, HookMode::On, sub.to_string().as_bytes());
+    assert_eq!((o.code, o.log.reason.as_deref()), (204, Some("subagent")));
+    // no time left: nothing goes out, and no mark is stored
+    let mut late: Value = serde_json::from_slice(&f.body("bus-b", PLAIN)).unwrap();
+    late["deadline_ms"] = json!(SEND_MARGIN_MS);
+    let o = f.run_with_bus(&bus, &s, HookMode::On, late.to_string().as_bytes());
+    assert_eq!((o.code, o.log.messages), (204, 0));
+    // the sender gets no card of messages: only the other active session
+    let own = f.run_with_bus(&bus, &s, HookMode::On, &f.body("bus-a", PLAIN));
+    assert_eq!((own.code, own.log.messages, own.log.reason.as_deref()), (200, 0, Some("no_hits")));
+    let text = own.body.as_ref().unwrap()["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string();
+    assert!(text.starts_with(crate::bus::presence::ROSTER_HEADER) && !text.contains("Messages from other agents"), "{text}");
+    // another session of the repo gets the card, with no memory card and no model call for it
+    let o = f.run_with_bus(&bus, &s, HookMode::On, &f.body("bus-b", PLAIN));
+    assert_eq!((o.code, o.log.messages, o.log.reason.as_deref()), (200, 1, Some("no_hits")));
+    let text = o.body.as_ref().unwrap()["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string();
+    assert!(text.starts_with("Messages from other agents"), "{text}");
+    let (mail, roster) = text.split_once("\n\n").unwrap();
+    assert!(mail.ends_with("claude-code bus-a@main decision [m1]: the retry queue uses backoff (files: src/retry.rs)"), "{text}");
+    assert!(roster.starts_with(crate::bus::presence::ROSTER_HEADER), "{text}");
+    assert_eq!(usage_row(&o.log).args["messages"], 1);
+    assert!(o.log.laps.contains_key("messages"));
+    let again = f.run_with_bus(&bus, &s, HookMode::On, &f.body("bus-b", PLAIN));
+    assert_eq!((again.code, again.log.messages), (204, 0));
+    // with a memory card, the messages come after it
+    post("the login form moves to src/auth");
+    let o = f.run_with_bus(&bus, &s, HookMode::On, &f.body("bus-c", HIVE));
+    let text = o.body.as_ref().unwrap()["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string();
+    assert!(text.starts_with(HEADER) && text.contains("\n\nMessages from other agents"), "{text}");
+    assert!(text.contains("[m1]: the retry queue") && text.contains("[m2]: the login form moves to src/auth (files: src/retry.rs)\n\n"), "{text}");
+    assert_eq!((o.log.hits.len(), o.log.messages, o.log.reason.as_deref()), (1, 2, None));
+}
+
+#[test]
+fn the_first_prompt_gets_the_other_sessions_with_the_task_that_their_transcripts_show() {
+    const TASK: &str = "In client.py, make fetch() retry when a request fails.";
+    const SECOND: &str = "now add a request timeout setting to fetch() as well";
+    const THIRD: &str = "and document the client settings in README.md";
+    let f = Fixture::new("presence", Some(0.3));
+    let s = f.sim();
+    let bus = crate::bus::open(&f.dir.join("bus.db")).unwrap();
+    let now = || store::now() as i64;
+    let rows = || bus.read(|c| c.query_row("SELECT count(*) FROM seen", [], |r| r.get::<_, i64>(0))).unwrap();
+    let text_of = |o: &Outcome| o.body.as_ref().map(|b| b["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string());
+    s.prompt("p-a", TASK, now());
+    assert_eq!(f.run_with_bus(&bus, &s, HookMode::Shadow, &f.body("p-a", TASK)).code, 204, "the only session of the repo gets nothing");
+    for prompt in ["/compact keep the decisions about the retry", "<task-notification>a task ended</task-notification>", "yes"] {
+        s.prompt("p-a", prompt, now());
+    }
+    s.prompt("p-b", SECOND, now());
+    assert_eq!((f.run_with_bus(&bus, &s, HookMode::Off, &f.body("p-b", SECOND)).code, rows()), (204, 0), "the mode off sends and stores nothing");
+    let o = f.run_with_bus(&bus, &s, HookMode::Shadow, &f.body("p-b", SECOND));
+    assert_eq!((o.code, o.log.messages), (200, 0));
+    assert_eq!(text_of(&o).unwrap(), format!("{}\n- claude-code p-a@main, active less than 1 min ago, works on: {TASK}", crate::bus::presence::ROSTER_HEADER),
+               "a slash command, a prompt of Claude Code itself and a short prompt are not the task");
+    s.prompt("p-b", THIRD, now());
+    assert_eq!(f.run_with_bus(&bus, &s, HookMode::Shadow, &f.body("p-b", THIRD)).code, 204);
+    let text = text_of(&f.run_with_bus(&bus, &s, HookMode::Shadow, &f.body("p-a", "thank you, now run the tests again"))).unwrap();
+    assert!(text.contains(&format!("- claude-code p-b@main, active less than 1 min ago, works on: {SECOND} | now: {THIRD}")),
+            "the first prompt stays the task, and the last one is the second part: {text}");
+}
+
+#[test]
+fn a_prompt_in_a_folder_that_is_in_no_repo_gets_no_card() {
+    let f = Fixture::new("no-repo", Some(0.3));
+    let s = f.sim();
+    let bus = crate::bus::open(&f.dir.join("bus.db")).unwrap();
+    let plain = f.home.join("notes");
+    std::fs::create_dir_all(&plain).unwrap();
+    let body = |session: &str, cwd: &PathBuf, prompt: &str| {
+        let mut v: Value = serde_json::from_slice(&f.body(session, prompt)).unwrap();
+        v["cwd"] = json!(cwd.to_string_lossy());
+        v.to_string().into_bytes()
+    };
+    for (session, cwd) in [("n-a", &plain), ("n-b", &plain), ("n-c", &f.home)] {
+        s.bind_in(session, cwd, store::now() as i64);
+        s.prompt(session, "make the export of the report retry when it fails", store::now() as i64);
+        let o = f.run_with_bus(&bus, &s, HookMode::Shadow, &body(session, cwd, "make the export of the report retry when it fails"));
+        assert_eq!((o.code, o.log.messages), (204, 0), "{session}");
+    }
+    let rows: i64 = bus.read(|c| c.query_row("SELECT count(*) FROM seen", [], |r| r.get(0))).unwrap();
+    assert_eq!(rows, 0, "sessions of the same plain folder, and of the home folder, are not in one channel");
+}
+
+#[test]
 fn skip_rules() {
     let v = |p: &str| json!({"prompt": p, "cwd": "/w", "session_id": "s"});
     assert_eq!(skip_reason(&v("fix the failing test in parsers.rs")), None);
@@ -303,7 +421,7 @@ fn query_text_drops_code_and_symbol_lines() {
 }
 
 /// A measure on the real model, not a check: the hook's query wait while indexing runs in the Darwin background
-/// band, as the daemon runs it. `cargo test --release --bin pensieve query_wait -- --ignored --nocapture`.
+/// band, as the daemon runs it. `cargo test --release --bin pond query_wait -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn query_wait_under_background_indexing() {

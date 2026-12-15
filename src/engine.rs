@@ -116,9 +116,9 @@ impl Gemma {
         if let Some(m) = self.loaded() {
             m.set_bulk_call_tokens(bulk_call_tokens_for(mode));
         }
-        // the model on disk only (no download here); PENSIEVE_NO_WARMUP: eval C (3) measures a start without it
+        // the model on disk only (no download here); POND_NO_WARMUP: eval C (3) measures a start without it
         if mode != crate::hook::HookMode::Off && embed::files::part_here(MODEL, Part::Text)
-            && std::env::var_os("PENSIEVE_NO_WARMUP").is_none() && !self.warmed.swap(true, Ordering::SeqCst) {
+            && store::env("NO_WARMUP").is_none() && !self.warmed.swap(true, Ordering::SeqCst) {
             let g = self.clone();
             spawn("hook-warm-up", move || g.warm_up());
         }
@@ -132,7 +132,7 @@ impl Gemma {
         if self.model().is_err() {
             return;
         }
-        let words = "pensieve memory hook warm up query about code reviews and repos ";
+        let words = "pond memory hook warm up query about code reviews and repos ";
         for (text, cap) in [(words.repeat(2), 64), (words.repeat(12), crate::hook::HOOK_QUERY_TOKENS)] {
             let _ = self.embed_query_capped(&text, cap, Duration::from_secs(30));
         }
@@ -287,9 +287,9 @@ pub fn config() -> Config {
     Config::new(Value::Object(settings::load()), store::home())
 }
 
-/// Background indexing is on unless PENSIEVE_NO_INDEX is set (route diffs against a copy of an index).
+/// Background indexing is on unless POND_NO_INDEX is set (route diffs against a copy of an index).
 fn indexing_allowed() -> bool {
-    std::env::var_os("PENSIEVE_NO_INDEX").is_none()
+    store::env("NO_INDEX").is_none()
 }
 
 fn log(m: &str) {
@@ -333,7 +333,7 @@ impl Engine {
     }
 
     /// Mark `what` busy while `f` runs.
-    fn busy<T>(&self, what: &'static str, f: impl FnOnce() -> T) -> T {
+    pub fn busy<T>(&self, what: &'static str, f: impl FnOnce() -> T) -> T {
         self.busy.lock().unwrap_or_else(|e| e.into_inner()).push(what);
         let out = f();
         self.busy.lock().unwrap_or_else(|e| e.into_inner()).retain(|w| *w != what);
@@ -346,7 +346,10 @@ impl Engine {
 
     fn recount(&self) {
         let counts = json!({
-            "sessions": self.count("SELECT COUNT(*) FROM sessions WHERE n_chunks>0"),
+            "sessions": self.count("SELECT COUNT(*) FROM sessions WHERE n_chunks>0 AND id NOT LIKE 'claude:memory/%'"),
+            "memories": self.count("SELECT COUNT(*) FROM sessions WHERE n_chunks>0 AND id LIKE 'claude:memory/%'"),
+            "artifacts": index::artifacts::list(&store::data_dir(), None).len(),
+            "skills": index::skills::count(&store::home()),
             "files": self.count("SELECT COUNT(*) FROM files"),
             "repos": self.count("SELECT COUNT(*) FROM repos"),
             "code_chunks": self.count("SELECT COUNT(*) FROM code_chunks"),
@@ -375,6 +378,7 @@ impl Engine {
             "model": MODEL,
             "in_use": {"files": self.ix.files_in_use_count().0, "folders": self.ix.files_in_use_count().1},
             "busy": *self.busy.lock().unwrap_or_else(|e| e.into_inner()),
+            "cloud": crate::cloud::status(&store::home()),
         });
         if let Some((_, Value::Object(counts))) = &*self.counts.lock().unwrap_or_else(|e| e.into_inner()) {
             out.as_object_mut().expect("object").extend(counts.clone());

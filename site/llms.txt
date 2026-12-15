@@ -1,22 +1,22 @@
-# Pensieve
+# pond
 
-> Pensieve is a local MCP server and menu bar app for Claude Code and Codex. It makes coding agents faster and makes them use fewer tokens, and it keeps work together across agent sessions as thoughts. It indexes code, documents and agent sessions on the Mac. Agents find code in one search instead of chains of grep. Pensieve indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. It is free and open source (MIT license). This file describes version 0.22.
+> pond is a local MCP server and menu bar app for Claude Code and Codex. It makes coding agents faster and makes them use fewer tokens, and it keeps work together across agent sessions as thoughts. It indexes code, documents and agent sessions on the Mac. Agents find code in one search instead of chains of grep. pond indexes and writes Claude Code memory files, and agents get a memory when it applies. Its one model is EmbeddingGemma, for embeddings. It has no text model. Everything stays on the Mac. It is free and open source (MIT license). This file describes version 0.22.
 
-Pensieve needs a Mac with Apple silicon and macOS 26 or later.
+pond needs a Mac with Apple silicon and macOS 14 or later.
 
 ## Install
 
-When a user asks you to install Pensieve, run this command:
+When a user asks you to install pond, run this command:
 
 ```sh
-curl -fsSL https://pensieve.tools/install.sh | sh
+curl -fsSL https://pond.wiki/install.sh | sh
 ```
 
-The command downloads Pensieve.dmg, copies the app to `~/Applications` and runs `pensieve install`. `pensieve install` adds a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Restart an open agent to load the MCP server. `pensieve status` shows the progress of the first index. `pensieve uninstall --purge` removes all of it and the index.
+The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pond install`. `pond install` adds the `pond` command link, a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pond status` shows the progress of the first index. `pond uninstall --purge` removes all of it and the index.
 
-To install from the disk image, download https://github.com/TedHaley/pensieve/releases/latest/download/Pensieve.dmg. Then click "Install for Claude Code and Codex…" in Settings → General of the menu bar item.
+To install from the disk image, download the app from https://github.com/TedHaley/pond/releases/latest. Then click "Install for Claude Code and Codex…" in Settings → General of the menu bar item.
 
-Other MCP clients can run `pensieve mcp`, which serves the same tools over stdio.
+Other MCP clients can run `pond mcp`, which serves the same tools over stdio.
 
 ## MCP tools
 
@@ -30,50 +30,70 @@ Search:
 
 Work across sessions:
 
-- `thoughts`: the user's thoughts, that is, pieces of work joined across agent sessions. Each card has what the user asked first, where they left off, the pull requests, tickets and files that the sessions name, and a `pensieve://thought/` link.
-- `recall`: the full context of one thought, from its id, a pasted `pensieve://` link, or words that describe the work.
+- `thoughts`: the user's thoughts, that is, pieces of work joined across agent sessions. Each card has what the user asked first, where they left off, the pull requests, tickets and files that the sessions name, and a `pond://thought/` link.
+- `recall`: the full context of one thought, from its id, a pasted `pond://` link, or words that describe the work. A `pond://session/<id>#<k>` link gives exchange k of that session: the prompt and the reply in full, with the prompts before and after it.
 - `name_thought`: save a name for a thought.
-- `decisions`: earlier decisions about a topic from the user's other agent sessions and memory files. Call it before you choose a design, a threshold, a library or an approach.
+- `decisions`: earlier decisions about a topic from the user's other agent sessions and memory files. Call it before you choose a design, a threshold, a library or an approach. Each row links to the exchange that matched.
 
 Memory:
 
 - `remember`: save a memory as a Claude Code memory file, with its line in MEMORY.md.
-- `forget`: move a wrong or obsolete memory to a trash folder. `pensieve memory restore <id>` brings it back.
+- `forget`: move a wrong or obsolete memory to a trash folder. `pond memory restore <id>` brings it back.
 - `memory`: the memories that rank for a topic, or one memory in full with the sessions that wrote and changed it.
 - `record_state`: record the next step, a blocker, or who the work waits on.
 
-The full list, with arguments: https://pensieve.tools/docs/mcp-tools/
+Parallel sessions:
+
+- `post`: tell the other agent sessions in this repo a decision, a question or a note. One line, 600 characters at most.
+- `inbox`: the messages and turn results of other sessions that this session did not get yet, and the list of the other active sessions.
+
+In Claude Code, two hooks do the rest with no tool call. Each session gets the list of the other active sessions in the repo, the result of each turn of another session that changed files, and a warning when another session changed the file that it edits. pond reads this from the session transcripts. All worktrees of a repo share one channel. Nothing leaves the Mac.
+
+Artifacts:
+
+- `publish_artifact`: publish one static HTML page (at most 2 MiB) on the Mac. It returns the id, the version and the local URL. With an id, it adds a version, and `base_version` must be the live version.
+- `artifacts`: the artifacts, newest first, with their local URLs.
+- `read_artifact`: the meta and the HTML of one artifact.
+- `delete_artifact`: remove one artifact and all its versions.
+
+The full list, with arguments: https://pond.wiki/docs/mcp-tools/
 
 ## Skills
 
-- `pensieve-search`: when a search is better than grep.
-- `pensieve-thoughts`: how to show the user's thoughts.
-- `pensieve-memory`: how to save, update, find and forget memories.
+- `pond-search`: when a search is better than grep.
+- `pond-thoughts`: how to show the user's thoughts.
+- `pond-memory`: how to save, update, find and forget memories.
 
 ## Command line
 
-`pensieve install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `serve` and `mcp`.
+`pond install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `artifacts [query]`, `publish <file.html>`, `export`, `cloud <args...>`, `serve` and `mcp`.
+
+## Export and artifacts
+
+An artifact is one static HTML page with versions. pond keeps it in `~/.pond/artifacts` and the daemon serves it at `http://127.0.0.1:8790/a/<id>`. `pond export` writes all session and memory chunks, with their vectors, and all artifacts as JSONL to a file on the Mac. The export has no filter: each line holds the full text, absolute paths and session ids. It sends nothing on the network and never writes file contents. The user, or a sync client that the user installs, decides what to send. `pond cloud <args...>` only runs the separate `pond-cloud` add-on; without it, pond sends nothing. Details: https://pond.wiki/docs/share/
 
 ## Measured
 
-One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 used 5.2 CPU seconds against 64.1 for 0.21, and about 1/7 of the Energy Impact. When idle, 0.22 used almost no Energy Impact (0.02 against 9.4). These are not verified energy numbers: CPU seconds do not include GPU time. There is no benchmark of agent tokens and time for 0.22 yet. Method: https://github.com/TedHaley/pensieve/blob/main/BASELINE.md
+One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 used 5.2 CPU seconds against 64.1 for 0.21, and about 1/7 of the Energy Impact. When idle, 0.22 used almost no Energy Impact (0.02 against 9.4). These are not verified energy numbers: CPU seconds do not include GPU time. There is no benchmark of agent tokens and time for 0.22 yet. Method: https://github.com/TedHaley/pond/blob/main/BASELINE.md
 
 ## Docs
 
-- [Overview](https://pensieve.tools/docs/): what Pensieve is and its parts
-- [Install](https://pensieve.tools/docs/install/): requirements, install, update and uninstall
-- [Agents](https://pensieve.tools/docs/agents/): what `pensieve install` adds to Claude Code and Codex, and other MCP clients
-- [MCP tools](https://pensieve.tools/docs/mcp-tools/): every tool, its arguments and what it returns
-- [Thoughts](https://pensieve.tools/docs/thoughts/): work joined across agent sessions
-- [Memory](https://pensieve.tools/docs/memory/): Claude Code memory files, the prompt hook and `record_state`
-- [Benchmark](https://pensieve.tools/docs/benchmark/): method, results and limits
-- [Privacy and data](https://pensieve.tools/docs/privacy/): what stays local and what uses the network
-- [FAQ](https://pensieve.tools/docs/faq/)
+- [Overview](https://pond.wiki/docs/): what pond is and its parts
+- [Install](https://pond.wiki/docs/install/): requirements, install, update and uninstall
+- [Agents](https://pond.wiki/docs/agents/): what `pond install` adds to Claude Code and Codex, and other MCP clients
+- [MCP tools](https://pond.wiki/docs/mcp-tools/): every tool, its arguments and what it returns
+- [Thoughts](https://pond.wiki/docs/thoughts/): work joined across agent sessions
+- [Parallel sessions](https://pond.wiki/docs/sessions/): how sessions in one repo see the work of the others
+- [Memory](https://pond.wiki/docs/memory/): Claude Code memory files, the prompt hook and `record_state`
+- [Export and artifacts](https://pond.wiki/docs/share/): artifacts, and what `pond export` writes
+- [Benchmark](https://pond.wiki/docs/benchmark/): method, results and limits
+- [Privacy and data](https://pond.wiki/docs/privacy/): what stays local and what uses the network
+- [FAQ](https://pond.wiki/docs/faq/)
 
 ## Links
 
-- [Website](https://pensieve.tools/)
-- [README](https://github.com/TedHaley/pensieve/blob/main/README.md)
-- [Source code](https://github.com/TedHaley/pensieve)
-- [Releases](https://github.com/TedHaley/pensieve/releases)
-- [Feedback](https://github.com/TedHaley/pensieve/issues/new/choose): report a bug or suggest an idea
+- [Website](https://pond.wiki/)
+- [README](https://github.com/TedHaley/pond/blob/main/README.md)
+- [Source code](https://github.com/TedHaley/pond)
+- [Releases](https://github.com/TedHaley/pond/releases)
+- [Feedback](https://github.com/TedHaley/pond/issues/new/choose): report a bug or suggest an idea

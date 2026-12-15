@@ -19,13 +19,16 @@ pub mod layout;
 pub mod text;
 pub mod vectors;
 
+pub mod artifacts;
 pub mod digest;
+pub mod export;
 pub mod family;
 pub mod memfile;
 pub mod memory;
 pub mod parsers;
 pub mod segment;
 pub mod sessions;
+pub mod skills;
 pub mod thoughts;
 pub mod tokens;
 
@@ -96,7 +99,7 @@ pub const CHUNK_CHARS: usize = 1800;
 pub struct Config {
     pub settings: Value,
     pub home: PathBuf,
-    /// Connection ids that Pensieve holds documents from: such a connection counts as on (settings.enabled).
+    /// Connection ids that pond holds documents from: such a connection counts as on (settings.enabled).
     pub connections_with_data: HashSet<String>,
 }
 
@@ -166,7 +169,7 @@ impl Config {
     }
 
     /// A source is on unless it, or its category, is in `disabled`. A connection is on once it is in
-    /// `connections_on` or Pensieve holds data from it.
+    /// `connections_on` or pond holds data from it.
     pub fn enabled(&self, source_id: &str) -> bool {
         let off = self.strs("disabled");
         let cat = source_id.split('/').next().unwrap_or("");

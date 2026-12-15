@@ -1,51 +1,69 @@
 #!/bin/sh
-# Pensieve installer — https://pensieve.tools
-#   curl -fsSL https://pensieve.tools/install.sh | sh
-# Downloads the latest Pensieve.dmg, copies the app to ~/Applications, and runs `pensieve install` from the app.
+# Installs pond on a Mac:
+#   curl -fsSL https://pond.wiki/install.sh | sh
+# Downloads the latest Pond.dmg, copies the app to ~/Applications, and runs `pond install` from the app.
 # Install adds the background daemon, the MCP server for the agents on this Mac and the skills.
-# PENSIEVE_REF=v0.22.0 picks a release. PENSIEVE_APP=/path/Pensieve.app picks where the app goes.
-# PENSIEVE_NO_START=1 does not open the app.
+# POND_REF=v0.22.0 picks a release. POND_APP=/path/Pond.app picks where the app goes.
+# POND_NO_START=1 does not open the app. The PENSIEVE_* names of these settings still work.
 set -eu
 
-REPO_URL="https://github.com/TedHaley/pensieve"
+REPO_URL="https://github.com/TedHaley/pond"
+REF="${POND_REF:-${PENSIEVE_REF:-}}"
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 if [ "$(uname)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
-  echo "Pensieve runs on Macs with Apple silicon only."
+  echo "pond runs on Macs with Apple silicon only."
   exit 1
 fi
 
-if [ -n "${PENSIEVE_REF:-}" ]; then url="$REPO_URL/releases/download/$PENSIEVE_REF/Pensieve.dmg"
-else url="$REPO_URL/releases/latest/download/Pensieve.dmg"; fi
 tmp="$(mktemp -d)"
 trap 'hdiutil detach -quiet "$tmp/mnt" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-bold "Downloading Pensieve…"
-curl -fL --progress-bar -o "$tmp/Pensieve.dmg" "$url"
+bold "Downloading pond…"
+# Releases made before the rename have Pensieve.dmg only.
+NAME=""
+for name in Pond Pensieve; do
+  if [ -n "$REF" ]; then url="$REPO_URL/releases/download/$REF/$name.dmg"
+  else url="$REPO_URL/releases/latest/download/$name.dmg"; fi
+  if curl -fL --progress-bar -o "$tmp/app.dmg" "$url" 2>/dev/null; then NAME=$name; break; fi
+done
+if [ -z "$NAME" ]; then
+  echo "The download failed. See $REPO_URL/releases."
+  exit 1
+fi
 mkdir "$tmp/mnt"
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/mnt" "$tmp/Pensieve.dmg"
+hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/mnt" "$tmp/app.dmg"
 
-APP="${PENSIEVE_APP:-$HOME/Applications/Pensieve.app}"
+if [ "$NAME" = Pond ]; then HELPER=pond; else HELPER=pensieve; fi
+APP="${POND_APP:-${PENSIEVE_APP:-$HOME/Applications/$NAME.app}}"
 # Replacing the files of a running app can stop it. Quit it first, and open it again at the end.
-osascript -e 'tell application id "tools.pensieve.app" to quit' >/dev/null 2>&1 || true
+for id in wiki.pond.app tools.pensieve.app; do
+  osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
+done
 mkdir -p "$(dirname "$APP")"
 rm -rf "$APP"
-ditto "$tmp/mnt/Pensieve.app" "$APP"
-
-# Pensieve 0.21 ran a Python backend from ~/.local/bin. It is not used now.
-if pkill -f "[.]local/bin/pensieve serve" 2>/dev/null; then
-  echo "Stopped the Pensieve 0.21 backend."
+ditto "$tmp/mnt/$NAME.app" "$APP"
+# Two menu bar apps would show two items: Pond.app replaces the Pensieve.app that this script installed earlier.
+if [ "$NAME" = Pond ] && [ -d "$HOME/Applications/Pensieve.app" ] && [ "$APP" != "$HOME/Applications/Pensieve.app" ]; then
+  rm -rf "$HOME/Applications/Pensieve.app"
+  echo "Removed the old Pensieve.app."
 fi
 
-bold "Installing Pensieve…"
-"$APP/Contents/Helpers/pensieve" install
+# The 0.21 app ran a Python backend from ~/.local/bin. It is not used now.
+if pkill -f "[.]local/bin/pensieve serve" 2>/dev/null; then
+  echo "Stopped the 0.21 backend."
+fi
 
+bold "Installing pond…"
+"$APP/Contents/Helpers/$HELPER" install
+
+if [ "$HELPER" = pond ]; then DATA="~/.pond"; else DATA="~/.pensieve"; fi
 echo
-bold "Pensieve is installed."
+bold "pond is installed."
 echo "  App:        $APP  (menu bar: status, query stats and settings)"
-echo "  Program:    ~/.pensieve/bin/pensieve  (pensieve status shows the progress of the first index)"
-echo "  Uninstall:  ~/.pensieve/bin/pensieve uninstall"
+echo "  Program:    $DATA/bin/$HELPER  ($HELPER status shows the progress of the first index)"
+echo "  Uninstall:  $DATA/bin/$HELPER uninstall"
 echo
 
-if [ -t 1 ] && [ -z "${PENSIEVE_NO_START:-}" ]; then
+if [ -t 1 ] && [ -z "${POND_NO_START:-${PENSIEVE_NO_START:-}}" ]; then
   open "$APP"
 fi
