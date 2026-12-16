@@ -10,7 +10,7 @@ regex = "1.13.1"
 
 [package]
 name = "pond"
-version = "0.22.0"
+version = "0.23.0"
 edition = "2024"
 
 [dependencies]
