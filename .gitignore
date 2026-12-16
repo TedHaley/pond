@@ -1,6 +1,9 @@
 /target
 crates/*/target
 /mac/build
+/mac/.build
+/bench/out
+/.idea
 .DS_Store
 .claude/worktrees/
 __pycache__/
