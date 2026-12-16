@@ -228,6 +228,9 @@ code,kbd,.mono{font-family:var(--mono);font-size:.88em}
 
 .words-lbl{font-size:clamp(17px,1.5vw,21px);color:var(--ink-2);margin-bottom:clamp(10px,2vw,24px)}
 .pains .tile h3{color:var(--c)}
+.kinds{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin-top:clamp(36px,5vh,56px)}
+.kinds li{display:inline-flex;align-items:center;gap:9px;height:44px;padding:0 18px;border-radius:999px;background:var(--card);border:1px solid var(--card-edge);font-size:16px;font-weight:500}
+.kinds li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
 .duo{margin-top:clamp(40px,6vh,64px);display:grid;grid-template-columns:1fr 1.2fr;gap:20px;align-items:stretch}
 .duo>*{min-width:0}
 .duo .share dl div{grid-template-columns:84px 1fr}
@@ -620,6 +623,22 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <a class="rv" href="#decisions" style="--c:var(--c-share)"><span class="ico"><svg aria-hidden="true"><use href="#i-check"/></svg></span>Decide.</a>
   <a class="rv" href="#sessions" style="--c:var(--c-team)"><span class="ico"><svg aria-hidden="true"><use href="#i-people"/></svg></span>Coordinate.</a>
 </nav>
+
+<!-- WHAT POND IS: one index -->
+<section class="feat" id="what" style="--c:var(--c-agents)">
+  <div class="wrap">
+    <h2 class="rv">Everything<br><em>in one pond.</em></h2>
+    <p class="lede rv d1"><b>pond indexes your code, documents, agent sessions, memories, decisions and work in progress.</b> Your agents find any of it in one search, and share it across sessions and tools.</p>
+    <ul class="kinds rv d2" aria-label="What pond indexes">
+      <li style="--c:var(--c-agents)">Code</li>
+      <li style="--c:var(--c-agents)">Documents</li>
+      <li style="--c:var(--c-context)">Agent sessions</li>
+      <li style="--c:var(--c-owners)">Memories</li>
+      <li style="--c:var(--c-share)">Decisions</li>
+      <li style="--c:var(--c-team)">Work in progress</li>
+    </ul>
+  </div>
+</section>
 
 <!-- 01 SEARCH -->
 <section class="feat band" id="search" style="--c:var(--c-agents)">
