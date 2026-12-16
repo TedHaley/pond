@@ -69,16 +69,56 @@ enum Daemon {
         return url
     }
 
-    /// The counts of /status, one line for each. A daemon from before a count leaves its line out.
-    static func countLines(_ s: [String: Any]?) -> [String] {
+    /// The counts of /status in one line. A daemon from before a count leaves it out.
+    static func countLine(_ s: [String: Any]?) -> String? {
         let number = NumberFormatter()
         number.numberStyle = .decimal
-        return [("sessions", "session"), ("thoughts", "thought"), ("memories", "memory"), ("artifacts", "artifact"), ("skills", "skill"), ("repos", "repo")]
-            .compactMap { key, one in
+        let parts = [("sessions", "session"), ("thoughts", "thought"), ("memories", "memory"), ("repos", "repo")]
+            .compactMap { key, one -> String? in
                 guard let n = s?[key] as? Int else { return nil }
                 let many = one == "memory" ? "memories" : one + "s"
                 return "\(number.string(from: n as NSNumber) ?? "\(n)") \(n == 1 ? one : many)"
             }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The net savings of one window of /stats in one line: saved minus spent, for tokens and for time. The
+    /// numbers are an estimate from a model of grep hunts. A negative net shows as "spent".
+    static func savingsLine(_ label: String, _ w: [String: Any]?) -> String? {
+        guard let w else { return nil }
+        let n = { (k: String) in (w[k] as? NSNumber)?.doubleValue ?? 0 }
+        let lookups = Int(n("lookups"))
+        if lookups == 0 { return "\(label) · no lookups" }
+        let net = { (v: Double, text: String) in "~\(text) \(v >= 0 ? "saved" : "spent")" }
+        let tokens = n("tokens_saved") - n("tokens_spent"), secs = n("seconds_saved") - n("seconds_spent")
+        return "\(label) · \(lookups) \(lookups == 1 ? "lookup" : "lookups") · \(net(tokens, tokenText(abs(tokens)))) · \(net(secs, timeText(abs(secs))))"
+    }
+
+    static func tokenText(_ v: Double) -> String {
+        if v >= 1_000_000 { return String(format: "%.1fM tokens", v / 1_000_000) }
+        return v >= 1000 ? "\(Int((v / 1000).rounded()))k tokens" : "\(Int(v)) tokens"
+    }
+
+    static func timeText(_ v: Double) -> String {
+        if v >= 3600 { return String(format: "%.1f h", v / 3600) }
+        return v >= 60 ? "\(Int((v / 60).rounded())) min" : "\(Int(v)) s"
+    }
+
+    /// The newest thoughts, from /thoughts. A daemon from before this route gives none.
+    static func thoughts() -> [[String: Any]] {
+        (call("thoughts")?["thoughts"] as? [[String: Any]]) ?? []
+    }
+
+    /// One thought as a menu title: its name, cut at 44 characters, and how long ago it changed.
+    static func thoughtTitle(_ t: [String: Any]) -> String {
+        var name = (t["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { name = "(no name)" }
+        if name.count > 44 { name = name.prefix(43) + "…" }
+        let origin = t["origin"] as? [String: Any]
+        let app = (origin?["tmux"] as? String).map { _ in "tmux" } ?? (origin?["term"] as? String)
+        let place = app.map { (origin?["open"] as? Bool == true ? " · open in " : " · ") + $0 } ?? ""
+        guard let date = (t["updated"] as? String).flatMap(ISO8601DateFormatter.flexible) else { return name + place }
+        return "\(name) · \(RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date()))\(place)"
     }
 }
 
@@ -102,6 +142,36 @@ enum Program {
         // the copy that install made before the rename, until install runs again
         let old = ("~/.pensieve/bin/pensieve" as NSString).expandingTildeInPath
         return [inApp, installed, old].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    /// Continue a thought with `pond open --there`: in the app where its session ran, or in the pane of a session
+    /// that still runs. The menu bar app runs in no terminal, so it names one for a thought with no known app:
+    /// iTerm when iTerm runs, else Terminal.
+    static func open(thought id: String, name: String) {
+        guard let path else { return }
+        let iterm = !NSRunningApplication.runningApplications(withBundleIdentifier: "com.googlecode.iterm2").isEmpty
+        var env = ProcessInfo.processInfo.environment
+        env["TMUX"] = nil
+        env["TERM_PROGRAM"] = iterm ? "iTerm.app" : "Apple_Terminal"
+        DispatchQueue.global().async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: path)
+            p.arguments = ["open", id, "--there"]
+            p.environment = env
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            var failure: String?
+            do {
+                try p.run()
+                let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                p.waitUntilExit()
+                if p.terminationStatus != 0 { failure = out }
+            } catch {
+                failure = error.localizedDescription
+            }
+            if let failure { DispatchQueue.main.async { tell("pond did not open \"\(name)\"", failure) } }
+        }
     }
 
     static func install() {
@@ -181,10 +251,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(note(Daemon.stateLine(status)))
         library = Daemon.libraryPage(status)
         menu.addItem(library == nil ? note(Daemon.cloudLine(status)) : action(Daemon.cloudLine(status), #selector(openLibrary)))
-        let counts = Daemon.countLines(status)
-        if !counts.isEmpty {
+        if let count = Daemon.countLine(status) { menu.addItem(note(count)) }
+        let stats = status == nil ? nil : Daemon.call("stats")
+        let savings = [Daemon.savingsLine("Today", stats?["day"] as? [String: Any]),
+                       Daemon.savingsLine("This week", stats?["week"] as? [String: Any])].compactMap { $0 }
+        if !savings.isEmpty {
             menu.addItem(.separator())
-            counts.forEach { menu.addItem(note($0)) }
+            menu.addItem(note("Net savings (estimate)"))
+            savings.forEach { menu.addItem(note($0)) }
+        }
+        let thoughts = status == nil ? [] : Daemon.thoughts()
+        if !thoughts.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(note("Resume"))
+            for t in thoughts {
+                guard let id = t["id"] as? String else { continue }
+                let i = action(Daemon.thoughtTitle(t), #selector(resume(_:)))
+                i.representedObject = [id, t["name"] as? String ?? ""]
+                menu.addItem(i)
+            }
         }
         menu.addItem(.separator())
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
@@ -195,6 +280,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openLibrary() {
         if let library { NSWorkspace.shared.open(library) }
+    }
+
+    @objc private func resume(_ sender: NSMenuItem) {
+        guard let pair = sender.representedObject as? [String], pair.count == 2 else { return }
+        Program.open(thought: pair[0], name: pair[1])
     }
 
     @objc private func openSettings() {

@@ -18,6 +18,7 @@ mod memeval;
 mod memstore;
 mod memtool;
 mod open;
+mod origin;
 mod remember;
 mod server;
 mod settings;
@@ -42,6 +43,7 @@ const USAGE: &str = "usage: pond <command> [options]
                          [fork] to start a new session that reads it
     open <thought>       continue a thought in a new tab of this terminal's app: it resumes the newest session
                          [--new starts a new session that reads the thought] [--print only prints the command]
+                         [--there uses the app where the session ran]; a session that still runs gets its pane shown
     recall <thought>     the full context of one thought
     decisions <topic>    earlier decisions about a topic from your other sessions and memory files [--limit 8]
                          [--since 2w] [--project name]
@@ -185,7 +187,7 @@ fn pick(port: u16, what: &str) -> Result<String, String> {
 
 /// Continue a thought in a new tab. Without `new`, the tab resumes the newest session, which holds the most
 /// context. A thought with no session to resume starts a new session that reads the thought.
-fn open_thought(port: u16, what: &str, new: bool, print: bool) -> bool {
+fn open_thought(port: u16, what: &str, new: bool, print: bool, there: bool) -> bool {
     let card = pick(port, what).and_then(|id| tool(port, "thoughts", json!({"query": id})))
         .map(|a| serde_json::from_str::<Value>(&a).unwrap_or(Value::Null)["thoughts"][0].clone());
     let card = match card {
@@ -209,7 +211,14 @@ fn open_thought(port: u16, what: &str, new: bool, print: bool) -> bool {
         println!("{command}");
         return true;
     }
-    match open::tab(command, &name.chars().take(40).collect::<String>()) {
+    let origin = &card["origin"];
+    if !new {
+        if let Ok(app) = open::focus(origin) {
+            println!("\"{name}\" still runs in {app}. pond shows its pane.");
+            return true;
+        }
+    }
+    match open::tab(command, &name.chars().take(40).collect::<String>(), origin, there) {
         Ok(app) => {
             println!("Opened \"{name}\" in a new {app} tab.");
             true
@@ -357,7 +366,7 @@ fn main() {
             show(if flag("--json") { answer } else { answer.map(|a| cards(&a)) })
         }
         Some("watch") => watch::run(port, &rest.join(" ")),
-        Some("open") => open_thought(port, &rest.join(" "), flag("--new"), flag("--print")),
+        Some("open") => open_thought(port, &rest.join(" "), flag("--new"), flag("--print"), flag("--there")),
         Some("name") => show(pick(port, rest.first().map_or("", String::as_str))
             .and_then(|id| tool(port, "name_thought", json!({"id": id, "name": rest.get(1..).unwrap_or_default().join(" ")})))),
         Some("recall") => {

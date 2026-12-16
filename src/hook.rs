@@ -183,7 +183,8 @@ fn prompt_client(args: &[String], start: Instant) -> Result<String, String> {
     let prompt: String = v["prompt"].as_str().unwrap_or("").chars().take(PROMPT_CHARS).collect();
     let total = Duration::from_millis(CLIENT_DEADLINE_MS).saturating_sub(since_spawn(start));
     let body = json!({"session_id": v["session_id"], "cwd": v["cwd"], "transcript_path": v["transcript_path"], "prompt": prompt,
-                      "deadline_ms": total.as_millis() as u64, "pids": crate::agentpid::ancestors(crate::agentpid::DEPTH)});
+                      "deadline_ms": total.as_millis() as u64, "pids": crate::agentpid::ancestors(crate::agentpid::DEPTH),
+                      "origin": crate::origin::here()});
     let r = crate::http::local_deadline(port, "POST", "/hook/prompt", Some(&body.to_string()), Duration::from_millis(CONNECT_MS), total)?;
     if r.status != 200 {
         return Err(format!("status {}", r.status));
@@ -419,6 +420,10 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
         let pids: Vec<u32> = v["pids"].as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as u32)).collect();
         if let Some(s) = log.session.as_deref().filter(|_| !pids.is_empty()) {
             crate::agentpid::agents().saw(s, &pids, store::now());
+        }
+        // where the session runs: the hook sends the environment of the agent's terminal
+        if let (Some(s), Some(db)) = (log.session.as_deref(), crate::memstore::db()) {
+            crate::origin::save(db, s, "hook", "", &log.cwd, &v["origin"], store::now() as i64);
         }
     }
     let early = match env {

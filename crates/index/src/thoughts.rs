@@ -964,7 +964,8 @@ impl Index {
                 titles.push(title);
             }
         }
-        let resume = parts.iter().find_map(|p| resume_command(p["session"].as_str()?, p["folder"].as_str()?));
+        let resumed = parts.iter().find_map(|p| Some((resume_command(p["session"].as_str()?, p["folder"].as_str()?)?, p["session"].clone())));
+        let (resume, resume_session) = resumed.unzip();
         let start = parts.iter().find_map(|p| start_command(p["session"].as_str()?, p["folder"].as_str().unwrap_or(""), id, t["name"].as_str().unwrap_or("")));
         let session_link = parts.first().and_then(|p| p["session"].as_str()).map(|s| format!("{SESSION_LINK}{s}"));
         let mut card = json!({
@@ -974,6 +975,7 @@ impl Index {
             "asked": asked.map(|p| flat(p, 300)), "left_off": flat(t["last_prompt"].as_str().unwrap_or(""), 300),
             "ended_with": ended.map(|p| flat(&p, 300)), "matched": hit.map(|p| flat(p, 300)),
             "session_titles": titles.iter().take(6).collect::<Vec<_>>(), "resume": resume, "start": start,
+            "resume_session": resume_session,
         });
         let branches: Vec<String> = self.db.read(|c| {
             let mut st = c.prepare("SELECT DISTINCT branch FROM exchanges WHERE branch<>''")?;
@@ -1059,6 +1061,7 @@ impl Index {
         let mut card = self.thought_card(&self.session_thought(sid)?, None)?;
         let folder: String = self.db.read(|c| c.query_row("SELECT project FROM sessions WHERE id=?", [sid], |r| r.get(0))).ok()?;
         card["resume"] = json!(resume_command(sid, &folder));
+        card["resume_session"] = json!(sid);
         card["session_link"] = json!(format!("{SESSION_LINK}{sid}"));
         Some(card)
     }

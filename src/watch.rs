@@ -310,7 +310,7 @@ impl View {
         let how = if fork || c["resume"].is_null() { "a new session of" } else { "the last session of" };
         self.note = match command {
             None => format!("\"{}\" has no agent command: its sessions are not from Claude Code or Codex.", fit(name, 40)),
-            Some(command) => match crate::open::tab(command, &name.chars().take(40).collect::<String>()) {
+            Some(command) => match crate::open::tab(command, &name.chars().take(40).collect::<String>(), &serde_json::Value::Null, false) {
                 Ok(app) => format!("Opened {how} \"{}\" in a new {app} tab.", fit(name, 40)),
                 Err(e) => format!("No tab opened: {e}. Run: {command}"),
             },
