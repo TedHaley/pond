@@ -164,7 +164,8 @@ struct GeneralTab: View {
 
 struct SourcesTab: View {
     @ObservedObject var m: SettingsModel
-    private static let agents = [("claude", "Claude Code"), ("codex", "Codex"), ("qwen", "Qwen Code")]
+    private static let agents = [("claude", "Claude Code"), ("codex", "Codex"), ("qwen", "Qwen Code"),
+                                 ("gemini", "Gemini CLI"), ("copilot", "GitHub Copilot CLI")]
 
     var body: some View {
         Form {

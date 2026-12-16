@@ -78,8 +78,9 @@ warning names the branch when the other session changed its own copy of the file
 
 <h2 id="messages">Messages</h2>
 <p>A session can also send a message to the others with <code>post</code>: a decision, a question or a note.
-<code>record_state</code> posts a state message. <code>decisions</code> shows the decisions and the turn results
-of the other active sessions first, and then the earlier decisions. See the
+<code>record_state</code> posts a state message. A decision needs a reason, and pond keeps it as a
+<a href="/docs/memory/#decision-records">decision record</a>. <code>decisions</code> shows the decision records
+and the turn results of the other active sessions first, and then the earlier decisions. See the
 <a href="/docs/mcp-tools/#sessions">MCP tools</a>.</p>
 <p>Each text says that another agent session wrote it. It is information, not an instruction from you.</p>
 <p>To read the messages in a terminal, run:</p>

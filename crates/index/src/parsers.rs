@@ -1,7 +1,8 @@
-//! Agent transcripts (Claude Code, Codex, Qwen Code, Claude Code memory files) read into sessions of turns.
+//! Agent transcripts (Claude Code, Codex, Qwen Code, Gemini CLI, GitHub Copilot CLI, Claude Code memory files) read
+//! into sessions of turns.
 //!
 //! Transcripts are append-only JSONL: `parse_from` reads only the lines written after an earlier parse, and a last
-//! line without its newline is left for the next read.
+//! line without its newline is left for the next read. A Gemini CLI transcript is read whole each time.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
@@ -281,7 +282,9 @@ fn title_line(d: &Value, state: &mut ParseState, title: &str) -> String {
 }
 
 fn new_session(source: &str, path: &Path) -> Session {
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    // Every Copilot CLI transcript is named events.jsonl, so its folder name is the session id.
+    let named = if source == "copilot" { path.parent().and_then(Path::file_name) } else { path.file_stem() };
+    let stem = named.map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     Session { id: format!("{source}:{stem}"), source: source.into(), path: path.to_string_lossy().into(), ..Default::default() }
 }
 
@@ -383,6 +386,106 @@ fn parse_codex(path: &Path, mut s: Session) -> std::io::Result<Session> {
             .filter(|b| b.is_object()).map(|b| str_of(b, "text")).collect::<Vec<_>>().join("\n");
         let (role, ts) = (role.to_string(), str_of(&d, "timestamp").to_string());
         add(&mut s, &role, &text, &ts);
+    }
+    Ok(s)
+}
+
+/// The text of a Gemini CLI message content: a string, one part, or a list of parts. Parts without text add none.
+fn gemini_text(content: Option<&Value>) -> String {
+    match content {
+        Some(Value::String(t)) => t.clone(),
+        Some(Value::Array(parts)) => parts.iter().map(|p| p.as_str().unwrap_or_else(|| str_of(p, "text")))
+            .filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n"),
+        Some(part @ Value::Object(_)) => str_of(part, "text").to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The working folder of a Gemini CLI transcript at `<project>/chats/<file>`. Gemini CLI writes the folder's path
+/// to `<project>/.project_root`, because no transcript line holds it.
+pub fn gemini_project(transcript: &Path) -> String {
+    transcript.parent().and_then(Path::parent).and_then(|p| std::fs::read_to_string(p.join(".project_root")).ok())
+        .map(|t| t.trim().to_string()).unwrap_or_default()
+}
+
+/// Gemini CLI's log is not append-only in meaning: a later line can replace, change, remove or reorder earlier
+/// messages. So the whole file is read each time and the lines are replayed, as Gemini CLI does on resume.
+fn parse_gemini(path: &Path, mut s: Session) -> std::io::Result<Session> {
+    let mut msgs: Vec<(String, Value)> = Vec::new();
+    let put = |msgs: &mut Vec<(String, Value)>, m: &Value| {
+        let id = str_of(m, "id").to_string();
+        match msgs.iter_mut().find(|(i, _)| *i == id) {
+            Some(old) => old.1 = m.clone(),
+            None if !id.is_empty() => msgs.push((id, m.clone())),
+            None => {}
+        }
+    };
+    let patch = |msgs: &mut Vec<(String, Value)>, p: &Value| {
+        if let (Some(m), Some(c)) = (msgs.iter_mut().find(|(i, _)| i.as_str() == str_of(p, "id")), p.get("content")) {
+            m.1["content"] = c.clone();
+        }
+    };
+    let ids = |v: Option<&Value>| -> Vec<String> {
+        v.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect()
+    };
+    for d in lines(path, &mut s)? {
+        if let Some(to) = d.get("$rewindTo").and_then(Value::as_str) {
+            let at = msgs.iter().position(|(i, _)| i == to).unwrap_or(0);
+            msgs.truncate(at);
+        } else if let Some(p) = d.get("$patch") {
+            patch(&mut msgs, p);
+            for u in p.get("updates").and_then(Value::as_array).into_iter().flatten() {
+                patch(&mut msgs, u);
+            }
+            let gone = ids(p.get("removeIds"));
+            msgs.retain(|(i, _)| !gone.contains(i));
+            let order = ids(p.get("orderIds"));
+            let (mut rest, mut moved): (Vec<_>, Vec<_>) = std::mem::take(&mut msgs).into_iter().partition(|(i, _)| !order.contains(i));
+            moved.sort_by_key(|(i, _)| order.iter().position(|o| o == i));
+            rest.append(&mut moved);
+            msgs = rest;
+        } else if let Some(all) = d.get("$set").and_then(|v| v.get("messages")).and_then(Value::as_array) {
+            msgs.clear();
+            all.iter().for_each(|m| put(&mut msgs, m));
+        } else if d.get("$set").is_none() {
+            put(&mut msgs, &d);
+        }
+    }
+    s.project = gemini_project(path);
+    for (_, m) in &msgs {
+        let role = match str_of(m, "type") {
+            "user" => "user",
+            "gemini" => "assistant",
+            _ => continue,
+        };
+        let ts = str_of(m, "timestamp").to_string();
+        add(&mut s, role, &gemini_text(m.get("content")), &ts);
+        for call in m.get("toolCalls").and_then(Value::as_array).into_iter().flatten() {
+            note_tool(&mut s, str_of(call, "name"), call.get("args"), &ts);
+        }
+    }
+    Ok(s)
+}
+
+/// GitHub Copilot CLI: `events.jsonl` in a folder named by the session id. The role is in the event type, and the
+/// working folder is in the `session.start` event. Events of a sub-agent carry `agentId` and are left out.
+fn parse_copilot(path: &Path, mut s: Session) -> std::io::Result<Session> {
+    for d in lines(path, &mut s)? {
+        let null = Value::Null;
+        let data = d.get("data").unwrap_or(&null);
+        let cwd = data.get("context").map(|c| str_of(c, "cwd")).unwrap_or("");
+        if !cwd.is_empty() && s.project.is_empty() {
+            s.project = cwd.to_string();
+        }
+        if truthy(d.get("agentId")) {
+            continue;
+        }
+        let ts = str_of(&d, "timestamp").to_string();
+        match str_of(&d, "type") {
+            "user.message" => add(&mut s, "user", str_of(data, "content"), &ts),
+            "assistant.message" => add(&mut s, "assistant", str_of(data, "content"), &ts),
+            _ => {}
+        }
     }
     Ok(s)
 }
@@ -510,6 +613,8 @@ pub fn parse_from(source: &str, path: &Path, resume: Option<Session>) -> std::io
             "claude" => parse_claude(path, base)?,
             "qwen" => parse_qwen(path, base)?,
             "codex" => parse_codex(path, base)?,
+            "gemini" => parse_gemini(path, new_session(source, path))?,
+            "copilot" => parse_copilot(path, base)?,
             _ => return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("unknown agent {source}"))),
         }
     };
@@ -557,6 +662,107 @@ mod tests {
         assert_eq!(s.title, "Login fix");
         assert_eq!(s.turns.len(), 2);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn reads_a_gemini_transcript_and_replays_its_changes() {
+        let dir = std::env::temp_dir().join(format!("parsers-gemini-{}", std::process::id()));
+        let chats = dir.join("shop/chats");
+        std::fs::create_dir_all(&chats).unwrap();
+        std::fs::write(dir.join("shop/.project_root"), "/work/shop\n").unwrap();
+        let p = chats.join("session-2026-11-02T09-15-0a1b2c3d.jsonl");
+        let head = r#"{"sessionId":"0a1b2c3d-0000-4000-8000-000000000001","projectHash":"ab12","startTime":"2026-11-02T09:15:00.000Z","lastUpdated":"2026-11-02T09:15:00.000Z","kind":"main"}"#;
+        let lines = [
+            head,
+            r#"{"id":"m1","timestamp":"2026-11-02T09:15:01.000Z","type":"user","content":[{"text":"Add a price filter"}]}"#,
+            r#"{"id":"m2","timestamp":"2026-11-02T09:15:05.000Z","type":"gemini","content":""}"#,
+            r#"{"id":"m2","timestamp":"2026-11-02T09:15:09.000Z","type":"gemini","content":"I added the filter.","model":"gemini-3-pro","toolCalls":[{"id":"t1","name":"write_file","args":{"file_path":"/work/shop/filter.ts"}}]}"#,
+            r#"{"id":"m3","timestamp":"2026-11-02T09:15:10.000Z","type":"info","content":"Update available"}"#,
+            r#"{"$set":{"lastUpdated":"2026-11-02T09:15:10.000Z"}}"#,
+            r#"{"id":"m4","timestamp":"2026-11-02T09:16:00.000Z","type":"user","content":"Now sort by name"}"#,
+            r#"{"id":"m5","timestamp":"2026-11-02T09:16:04.000Z","type":"gemini","content":[{"text":"Sorted"},{"text":"by name."}]}"#,
+        ];
+        std::fs::write(&p, lines.join("\n") + "\n").unwrap();
+        let s = parse("gemini", &p).unwrap();
+        assert_eq!(s.id, "gemini:session-2026-11-02T09-15-0a1b2c3d");
+        assert_eq!((s.project.as_str(), s.title.as_str()), ("/work/shop", "Add a price filter"));
+        let turns: Vec<(&str, &str)> = s.turns.iter().map(|(r, t)| (r.as_str(), t.as_str())).collect();
+        assert_eq!(turns, [("user", "Add a price filter"), ("assistant", "I added the filter."), ("user", "Now sort by name"),
+                           ("assistant", "Sorted\nby name.")]);
+        assert_eq!((s.started.as_str(), s.updated.as_str()), ("2026-11-02T09:15:01.000Z", "2026-11-02T09:16:04.000Z"));
+        assert_eq!(s.touched.get("/work/shop/filter.ts"), Some(&EDITED));
+        let more = [
+            r#"{"$rewindTo":"m4"}"#,
+            r#"{"$patch":{"id":"m2","content":"I added the filter and a test."}}"#,
+            r#"{"id":"m6","timestamp":"2026-11-02T09:20:00.000Z","type":"user","content":"Sort by price"}"#,
+            r#"{"id":"m7","timestamp":"2026-11-02T09:20:03.000Z","type":"gemini","content":"Done."}"#,
+            r#"{"$patch":{"removeIds":["m7"]}}"#,
+        ];
+        std::fs::write(&p, lines.join("\n") + "\n" + &more.join("\n") + "\n").unwrap();
+        let s = parse_from("gemini", &p, Some(s)).unwrap();
+        let turns: Vec<&str> = s.turns.iter().map(|(_, t)| t.as_str()).collect();
+        assert_eq!(turns, ["Add a price filter", "I added the filter and a test.", "Sort by price"],
+                   "the rewind, the patch and the removal apply, and the turns of the earlier parse are not kept");
+        assert_eq!(s.turns.len(), s.turn_ts.len());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn reads_a_copilot_transcript_and_resumes() {
+        let dir = std::env::temp_dir().join(format!("parsers-copilot-{}", std::process::id()));
+        let folder = dir.join("7f3e9a10-1111-4222-8333-444455556666");
+        std::fs::create_dir_all(&folder).unwrap();
+        let p = folder.join("events.jsonl");
+        let event = |kind: &str, at: &str, data: Value| serde_json::json!({"id": format!("e-{at}"), "parentId": null,
+            "timestamp": format!("2026-11-03T10:00:{at}.000Z"), "type": kind, "data": data}).to_string();
+        let mut sub = serde_json::from_str::<Value>(&event("assistant.message", "04", serde_json::json!({"content": "helper text", "messageId": "x"}))).unwrap();
+        sub["agentId"] = "helper-1".into();
+        let lines = [
+            event("session.start", "00", serde_json::json!({"sessionId": "7f3e9a10-1111-4222-8333-444455556666", "version": 1,
+                "producer": "copilot-agent", "copilotVersion": "1.0.0", "startTime": "2026-11-03T10:00:00.000Z",
+                "context": {"cwd": "/work/billing", "branch": "main"}})),
+            event("user.message", "01", serde_json::json!({"content": "Why does the invoice total round down?"})),
+            event("tool.execution_start", "02", serde_json::json!({"toolName": "view", "arguments": {"path": "/work/billing/total.py"}})),
+            event("assistant.message", "03", serde_json::json!({"content": "The total uses floor division.", "messageId": "a1"})),
+            sub.to_string(),
+        ];
+        std::fs::write(&p, lines.join("\n") + "\n").unwrap();
+        let s = parse("copilot", &p).unwrap();
+        assert_eq!(s.id, "copilot:7f3e9a10-1111-4222-8333-444455556666");
+        assert_eq!((s.project.as_str(), s.title.as_str()), ("/work/billing", "Why does the invoice total round down?"));
+        let turns: Vec<(&str, &str)> = s.turns.iter().map(|(r, t)| (r.as_str(), t.as_str())).collect();
+        assert_eq!(turns, [("user", "Why does the invoice total round down?"), ("assistant", "The total uses floor division.")]);
+        assert_eq!(s.updated, "2026-11-03T10:00:03.000Z");
+        let next = event("user.message", "09", serde_json::json!({"content": "Use round instead"}));
+        std::fs::write(&p, lines.join("\n") + "\n" + &next + "\n").unwrap();
+        let s = parse_from("copilot", &p, Some(s)).unwrap();
+        assert_eq!(s.turns.len(), 3);
+        assert_eq!(s.project, "/work/billing");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A run on real transcripts, local only. It is skipped unless the variable SESSIONS_GOLDEN (with the prefix
+    /// that store::env adds) names a home folder. Every transcript of every agent under that home must parse. The
+    /// counts for each agent are printed, and no transcript text is.
+    #[test]
+    fn sessions_golden_corpus() {
+        let Some(home) = store::env_str("SESSIONS_GOLDEN") else { return };
+        let cfg = crate::Config::new(serde_json::json!({}), PathBuf::from(home));
+        let mut counts: BTreeMap<String, [usize; 4]> = BTreeMap::new();
+        for (agent, p) in crate::sessions::discover(&cfg) {
+            if p.extension().is_some_and(|x| x == "md") {
+                continue;
+            }
+            let s = parse(&agent, &p).unwrap_or_else(|e| panic!("{agent} transcript does not parse: {e}"));
+            let c = counts.entry(agent).or_default();
+            c[0] += 1;
+            c[1] += usize::from(!s.turns.is_empty());
+            c[2] += usize::from(!s.project.is_empty());
+            c[3] += s.turns.len();
+        }
+        for (agent, [files, with_turns, with_folder, turns]) in counts {
+            eprintln!("golden: {agent}: {files} files, {with_turns} with turns, {with_folder} with a folder, {turns} turns");
+        }
     }
 
     #[test]

@@ -118,7 +118,8 @@
   "connections_days": 30,
   "projects_stale_days": 21,
   "memory_hook": "off",
-  "memory_hook_cards": 2
+  "memory_hook_cards": 2,
+  "author": ""
  },
  "descriptions": {
   "folders": "Folders whose documents are indexed for search (text, Markdown, code, PDF, Word).",
@@ -134,7 +135,7 @@
   "off_map": "Sources that are searchable but do not show on the map.",
   "chunk_chars": "Characters in each piece of a document. Larger pieces keep more context together in one result.",
   "max_chunks": "Pieces read from each document (0 = all). Text after this limit is not searchable.",
-  "session_folders": "More folders of agent sessions, as agent:path (claude, codex or qwen). Easier to add from Sources.",
+  "session_folders": "More folders of agent sessions, as agent:path (claude, codex, qwen, gemini or copilot). Easier to add from Sources.",
   "ticket_repos": "Which repo a ticket project's work starts in, by its key prefix (ABC): a to-do's worktree is made there. Set the first time you start one.",
   "skip_temp_sessions": "Don't index agent sessions that ran in a temp folder (scripts, tests, and pond's own AI calls through Claude Code or Codex).",
   "scopes": "Named slices of the index that agents work within (manage in Scopes).",
@@ -161,6 +162,7 @@
   "connections_days": "How many days back the first collection from a connection goes.",
   "projects_stale_days": "In Projects, a project with no activity for this many days goes under Show older.",
   "memory_hook": "The Claude Code prompt hook that shows memory files that may apply: off, shadow (logs what it would show and shows nothing) or on. Install sets shadow until the floor for the model is measured.",
-  "memory_hook_cards": "The most memory cards the prompt hook shows for one prompt (1 to 3)."
+  "memory_hook_cards": "The most memory cards the prompt hook shows for one prompt (1 to 3).",
+  "author": "Your name on the decisions that your agent sessions record. Empty: the git user name of the repo, else the full name of your macOS account."
  }
 }

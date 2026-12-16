@@ -5,9 +5,11 @@ mod agentpid;
 mod artifact;
 mod bus;
 mod cloud;
+mod decide;
 mod engine;
 mod hook;
 mod http;
+mod import;
 mod install;
 mod mcp;
 mod media;
@@ -48,6 +50,9 @@ const USAGE: &str = "usage: pond <command> [options]
                          that describe the work
                          (`name` takes a number or an id)
     memory restore <id>  write a forgotten memory file back from pond's store [--version N: that version]
+    import-memories      save the notes in ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md and ~/.qwen/QWEN.md as pond
+                         memories, one for each section; it only reads these files, and a second run saves
+                         nothing again [--dry-run only lists them]
     artifacts [query]    your artifacts (HTML pages with versions), newest first, each with its local URL;
                          the query is text in the title
     publish <file.html>  make an artifact from an HTML file; the daemon serves it at its local URL
@@ -376,6 +381,13 @@ fn main() {
                 false
             }
         },
+        Some("import-memories") => {
+            println!("Importing the notes of other agents");
+            let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+            let c = import::run(&store::home(), &|args| tool(port, "remember", args), flag("--dry-run"), &day);
+            println!("{} files read, {} memories saved, {} saved by an earlier run, {} failed", c.files, c.saved, c.existing, c.failed);
+            c.failed == 0
+        }
         Some("artifacts") => artifact::cli_list(port, &rest.join(" ")),
         Some("publish") => artifact::cli_publish(port, rest.first().map(String::as_str), opt("--title").as_deref(), opt("--id").as_deref()),
         Some("messages") => bus::cli_list(opt("--repo").as_deref()),

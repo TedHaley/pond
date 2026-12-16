@@ -42,6 +42,7 @@ pub mod watch;
 pub mod repos;
 
 pub mod actions;
+pub mod decided;
 pub mod decisions;
 pub mod scopes;
 pub mod search;
@@ -138,7 +139,8 @@ pub fn defaults() -> Value {
     })
 }
 
-pub const SESSION_GLOB: [(&str, &str); 3] = [("claude", "*/*.jsonl"), ("qwen", "*/chats/*.jsonl"), ("codex", "**/rollout-*.jsonl")];
+pub const SESSION_GLOB: [(&str, &str); 5] = [("claude", "*/*.jsonl"), ("qwen", "*/chats/*.jsonl"), ("codex", "**/rollout-*.jsonl"),
+    ("gemini", "*/chats/session-*.jsonl"), ("copilot", "*/events.jsonl")];
 
 impl Config {
     /// `settings` over 0.21's defaults.
@@ -211,6 +213,8 @@ impl Config {
             ("claude", self.home.join(".claude/projects")),
             ("qwen", self.home.join(".qwen/projects")),
             ("codex", self.home.join(".codex/sessions")),
+            ("gemini", self.home.join(".gemini/tmp")),
+            ("copilot", self.home.join(".copilot/session-state")),
         ]
         .into_iter()
         .map(|(n, root)| (format!("agents/{n}"), n.to_string(), root, glob(n).unwrap_or_default()))

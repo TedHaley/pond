@@ -253,7 +253,7 @@ impl Index {
             docs_too = false;
         }
         if let Some(b) = &by {
-            let agent = ["claude", "codex", "qwen"].iter().any(|a| a.contains(b.as_str()));
+            let agent = ["claude", "codex", "qwen", "gemini", "copilot"].iter().any(|a| a.contains(b.as_str()));
             kinds.retain(|k| k != "session" || agent);
         }
         let qv: Option<Vec<f32>> = (!pq.semantic.is_empty()).then(|| self.embed_query(&pq.semantic));

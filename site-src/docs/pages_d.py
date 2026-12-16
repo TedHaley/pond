@@ -169,6 +169,11 @@ not change after it. A record with no time always goes out.</p>
 and its reply.</p>
 <p>Before the session lines, one line (<code>"type":"thought"</code>) gives each thought. A reader uses the parts
 to find the thought of each exchange.</p>
+<p>One line (<code>"type":"decision"</code>) gives each
+<a href="/docs/memory/#decision-records">decision record</a>. It has the fields <code>id</code>,
+<code>author</code>, <code>client</code>, <code>session</code>, <code>branch</code>, <code>what</code>,
+<code>why</code>, <code>evidence</code> (a list of links), <code>rejected</code>, <code>created_at</code>,
+<code>rels</code>, <code>prs</code> and <code>tickets</code>.</p>
 {table(["Field of a thought line", "Value"], [
     ["<code>id</code>, <code>name</code>", "The id of the thought, and the name that you gave it or that pond made."],
     ["<code>started</code>, <code>updated</code>", "The times of its first and of its last exchange (RFC 3339, UTC), or <code>null</code>."],
@@ -232,7 +237,7 @@ page("privacy", "Privacy and data",
 ])}
 <p>pond logs each MCP call: the tool, its arguments, the time and the size of the answer. The query stats come
 from this log. For the prompt hook, the log keeps the length of the prompt, not its text.</p>
-<p>Install also changes the files of Claude Code and Codex. See
+<p>Install also changes the config files of the agents that it sets up. See
 <a href="/docs/install/#what-install-does">What install changes</a>.</p>
 
 <h2 id="network">When pond uses the network</h2>
@@ -264,7 +269,7 @@ cookies. The app does not use it.</p>
 FAQ = [
     ("Is pond free?", "Yes. pond is free and open source under the MIT license. The code is on <a href=\"https://github.com/TedHaley/pond\">GitHub</a>. There is no account and no paid plan."),
     ("Which Macs can run pond?", "A Mac with Apple silicon and macOS 14 or later. See <a href=\"/docs/install/#requirements\">Requirements</a>."),
-    ("Which agents can use it?", "<code>pond install</code> sets up Claude Code and Codex. Other MCP clients can connect manually over stdio or HTTP. See <a href=\"/docs/agents/\">Agents</a>."),
+    ("Which agents can use it?", "<code>pond install</code> sets up Claude Code, Codex, Cursor, Gemini CLI, Qwen Code, Grok Build, GitHub Copilot CLI, VS Code, Hermes Agent and Muse Code. pond indexes the sessions of Claude Code, Codex, Qwen Code, Gemini CLI and GitHub Copilot CLI. Other MCP clients can connect manually over stdio or HTTP. See <a href=\"/docs/agents/\">Agents</a>."),
     ("Does anything leave my Mac?", "Your files, code and sessions do not leave because of pond. pond downloads the app and the model, and makes no other network calls. If your agent is a cloud agent, what it reads goes to its provider. See <a href=\"/docs/privacy/\">Privacy and data</a>."),
     ("Can I get my sessions and memories out of pond?", "Yes. <code>pond export</code> writes all your sessions, memories and artifacts to a JSONL file on your Mac. The file holds everything, with absolute paths and session ids, and pond sends nothing. You, or a sync client that you install, decide what to send. See <a href=\"/docs/share/\">Export and artifacts</a>."),
     ("Do I need an AI model or an API key?", "No. pond has one local model, EmbeddingGemma 2, for the search. It downloads the model at the first start. It has no text model."),
