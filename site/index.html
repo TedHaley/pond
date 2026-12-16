@@ -17,8 +17,8 @@
 <meta property="og:image" content="https://pond.wiki/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="pond: less grep, more memory. A thought that joins three agent sessions with a pull request, a ticket and a file.">
-<meta name="twitter:image:alt" content="pond: less grep, more memory. A thought that joins three agent sessions with a pull request, a ticket and a file.">
+<meta property="og:image:alt" content="pond: less fishing, more finding. A context engineering tool for coding agents.">
+<meta name="twitter:image:alt" content="pond: less fishing, more finding. A context engineering tool for coding agents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pond: context engineering for coding agents · MCP server for Mac">
 <meta name="twitter:description" content="pond is a context engineering tool for coding agents. It indexes your key documents, memories and agent sessions. Agents get context in one search and use fewer tokens. Free and open source, for Mac.">
@@ -440,6 +440,10 @@ sup.dev{font-size:.45em;vertical-align:super;margin-left:.1em;color:var(--c);fon
 .also{padding:clamp(70px,11vh,130px) 0;border-top:1px solid var(--line)}
 .also h2{font-size:clamp(32px,4vw,56px);letter-spacing:-.045em;line-height:1;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.tiles.quad{grid-template-columns:repeat(4,1fr);margin-top:clamp(40px,6vh,64px)}
+.solo{margin-top:clamp(40px,6vh,64px);max-width:680px}
+.stage.solo{margin-top:clamp(48px,7vh,80px)}
+@media (max-width:900px){.tiles.quad{grid-template-columns:1fr 1fr}}
 .tile{background:var(--card);border:1px solid var(--card-edge);border-radius:var(--r);padding:26px}
 .tile .g{height:64px;display:flex;align-items:center;gap:6px;margin-bottom:14px}
 .tile kbd{display:inline-grid;place-items:center;min-width:44px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);border-bottom-width:3px;font-family:var(--sans);font-size:15px;font-weight:600;color:var(--ink)}
@@ -542,11 +546,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 
 <nav class="dock" aria-label="Sections">
   <a class="home" href="#top" aria-label="Top"><svg aria-hidden="true"><use href="#mark"/></svg></a>
-  <a href="#search" style="--c:var(--c-agents)"><i></i><span>Search</span></a>
-  <a href="#thoughts" style="--c:var(--c-context)"><i></i><span>Thoughts</span></a>
-  <a href="#memory" style="--c:var(--c-share)"><i></i><span>Memory</span></a>
-  <a href="#sessions" style="--c:var(--c-agents)"><i></i><span>Sessions</span></a>
-  <a href="#menu" style="--c:var(--c-owners)"><i></i><span>Menu bar</span></a>
+  <a href="#shared" style="--c:var(--c-share)"><i></i><span>Shared context</span></a>
+  <a href="#indexed" style="--c:var(--c-agents)"><i></i><span>Indexed content</span></a>
   <a class="get" href="#get">Install</a>
 </nav>
 
@@ -563,66 +564,82 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <p><b>pond is a context engineering tool.</b> It indexes your key documents, memories and agent sessions, so your agent starts with the context.</p>
       <div class="ctas">
         <a class="btn light" href="#get">Dive in</a>
-        <a class="btn ghost" href="#search">See how</a>
+        <a class="btn ghost" href="#shared">See how</a>
       </div>
       <p class="meta">Free and open source · Apple silicon · macOS 14</p>
     </div>
   </div>
 </section>
 
-<!-- THE PROBLEM, THEN ONE THOUGHT: agent sessions, PRs, tickets and files pile up; the related ones join into one thought -->
-<section class="pile" aria-label="Your work is in many agent sessions. pond joins one piece of work into one thought.">
-  <div class="stick">
-    <div class="say">
-      <div class="a">
-        <h2>So many sessions.<br><span class="soft">Each one starts empty.</span></h2>
-        <p class="sub">A new session does not know what the last session did.</p>
+<!-- 01 SHARED CONTEXT, slide 1: a decision is recorded one time -->
+<section class="feat" id="shared" style="--c:var(--c-share)">
+  <div class="wrap">
+    <div class="sec-hd">
+      <div>
+        <div class="num rv"><b>01</b>Shared context</div>
+        <h2 class="rv">Decide once.<br><em>On the record.</em></h2>
       </div>
-      <div class="b">
-        <h2>One piece of work.<br><span class="soft">One thought.</span></h2>
-        <p class="sub">pond joins the sessions of one piece of work, with its pull requests, tickets and files.</p>
+      <p class="lede rv d1"><b>Your agent records a decision with its reason.</b> pond adds who decided, and the evidence.</p>
+    </div>
+    <div class="solo">
+      <div class="share rv" aria-label="Example: a decision record">
+        <div class="sh-t">Decision <span class="state" style="--sc:var(--c-share)">recorded</span></div>
+        <dl>
+          <div><dt>Who</dt><dd>Ana, 2026-12-15, in Claude Code</dd></div>
+          <div><dt>Decided</dt><dd>Do not add a retry queue.</dd></div>
+          <div><dt>Why</dt><dd>The webhook sender retries already.</dd></div>
+          <div><dt>Evidence</dt><dd><code>src/webhook.rs:88</code></dd></div>
+        </dl>
       </div>
     </div>
-    <div class="notes" aria-hidden="true"></div>
-    <article class="tcard" aria-label="Example thought">
-      <div class="hd">
-        <div>
-          <div class="ttl">Retry declined card payments</div>
-          <div class="where"><code>acme-app</code> · 3 sessions · 2026-12-02 to 2026-12-08</div>
-        </div>
-        <div class="hr"><span class="ago">20 min ago</span></div>
-      </div>
-      <ol>
-        <i class="tl"></i>
-        <li><span class="ap" style="background:#d97757"><svg><use href="#g-term"/></svg></span><span><b>Why do card retries stop after a decline?</b><small>Claude Code session · 2026-12-02</small></span><span class="lk">asked</span></li>
-        <li><span class="ap" style="background:#121211"><svg><use href="#g-term"/></svg></span><span><b>Write tests for soft declines</b><small>Codex session · 2026-12-05</small></span><span class="lk">same files</span></li>
-        <li><span class="ap" style="background:#d97757"><svg><use href="#g-term"/></svg></span><span><b>Add backoff to retry.py</b><small>Claude Code session · 20 min ago</small></span><span class="lk">left off</span></li>
-        <li><span class="ap" style="background:#24292f"><svg><use href="#g-pr"/></svg></span><span><b>acme/acme-app#412</b> Retry declined cards<small>pull request</small></span><span class="lk">named in a session</span></li>
-        <li><span class="ap" style="background:#5f5e58"><svg><use href="#g-ticket"/></svg></span><span><b>PAY-142</b><small>ticket</small></span><span class="lk">named in a session</span></li>
-        <li><span class="ap" style="background:#8d8b84"><svg><use href="#g-code"/></svg></span><span><b>payments/retry.py</b><small>file</small></span><span class="lk">edited in 2 sessions</span></li>
-      </ol>
-      <div class="bar">
-        <span class="bt pri">pond open 2</span><span class="bt">pond recall 2</span><span class="bt">pond://thought/th_4f2a91…</span>
-      </div>
-    </article>
   </div>
 </section>
 
-<!-- WORD STACK -->
-<section class="words" aria-label="What pond does">
-  <a class="rv" href="#search" style="--c:var(--c-agents)"><span class="ico"><svg><use href="#i-bolt"/></svg></span>Search</a>
-  <a class="rv d1" href="#thoughts" style="--c:var(--c-context)"><span class="ico"><svg><use href="#i-card"/></svg></span>Thoughts</a>
-  <a class="rv d2" href="#memory" style="--c:var(--c-share)"><span class="ico"><svg><use href="#g-doc"/></svg></span>Memory</a>
-  <a class="rv d3" href="#sessions" style="--c:var(--c-agents)"><span class="ico"><svg><use href="#i-people"/></svg></span>Sessions</a>
-  <a class="rv d3" href="#menu" style="--c:var(--c-owners)"><span class="ico"><svg><use href="#g-grid"/></svg></span>Menu bar</a>
+<!-- 01 SHARED CONTEXT, slide 2: the next session, agent or person gets the decision as a note -->
+<section class="feat band" id="shared-note" style="--c:var(--c-share)">
+  <div class="wrap">
+    <h2 class="rv">Every session<br><em>knows why.</em></h2>
+    <p class="lede rv d1"><b>The next session, agent or teammate gets a note</b>: who decided, and why. It is a note, not a block.</p>
+    <div class="stage solo">
+      <div class="term good rv">
+        <div class="lbl">Another session <span>Codex, 2 days later</span></div>
+        <div class="line q">› Add a retry queue for failed webhooks</div>
+        <div class="line bul">● pond · note</div>
+        <div class="line hit">&nbsp;&nbsp;Ana decided on 2026-12-15: Do not add a retry queue.</div>
+        <div class="line hit">&nbsp;&nbsp;Why: The webhook sender retries already.</div>
+        <div class="line hit">&nbsp;&nbsp;Evidence: <u>src/webhook.rs:88</u></div>
+        <div class="line bul">● The agent continues, and tells you the reason.</div>
+        <div class="foot"><span>Shared across</span><b>sessions · agents · people</b></div>
+      </div>
+    </div>
+    <p class="fine">The terminal above is illustrative. pond shares across sessions and agent tools on your Mac today. pond cloud shares across your team, and it is coming soon.</p>
+  </div>
 </section>
 
-<!-- 01 SEARCH -->
+<!-- 02 INDEXED CONTENT, slide 1: what pond indexes -->
+<section class="feat" id="indexed" style="--c:var(--c-agents)">
+  <div class="wrap">
+    <div class="sec-hd">
+      <div>
+        <div class="num rv"><b>02</b>Indexed content</div>
+        <h2 class="rv">Index once.<br><em>Find it fast.</em></h2>
+      </div>
+      <p class="lede rv d1"><b>pond indexes what matters on your Mac</b>, and keeps the index current.</p>
+    </div>
+    <div class="tiles quad">
+      <div class="tile rv"><h3>Code</h3><p>Your repos, by meaning, keyword and name.</p></div>
+      <div class="tile rv d1"><h3>Documents</h3><p>The folders that you choose.</p></div>
+      <div class="tile rv d2"><h3>Memories</h3><p>Rules, preferences and decisions.</p></div>
+      <div class="tile rv d3"><h3>Agent sessions</h3><p>What you asked, and what the agent did.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 INDEXED CONTENT, slide 2: one search in place of many tool calls -->
 <section class="feat band" id="search" style="--c:var(--c-agents)">
   <div class="wrap">
-    <div class="num rv"><b>01</b>Search</div>
     <h2 class="rv">Ten greps.<br><em>Or one cast.</em></h2>
-    <p class="lede rv d1">One question over MCP returns the passages, with file and line. <b>Fewer calls, fewer tokens.</b></p>
+    <p class="lede rv d1">One search returns the passages, with file and line. <b>Faster answers, fewer tokens.</b></p>
     <div class="stage term-pair" id="terms">
       <div class="term rv">
         <div class="lbl">Without pond <span>grep and read</span></div>
@@ -662,213 +679,6 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         <span role="listitem">Muse Code</span>
         <span role="listitem"><svg viewBox="0 0 24 24"><use href="#l-mcp"/></svg>other MCP clients: <code>pond mcp</code></span>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- 02 THOUGHTS -->
-<section class="feat" id="thoughts" style="--c:var(--c-context)">
-  <div class="wrap">
-    <div class="grid2">
-      <div>
-        <div class="num rv"><b>02</b>Thoughts</div>
-        <h2 class="rv">Pick up <em>where you left off.</em></h2>
-        <p class="lede rv d1">Ask “where did I leave off?” <b>pond shows your work, joined across agent sessions.</b></p>
-      </div>
-      <div class="stage" data-scroll data-scroll-end=".55">
-        <article class="ccard cl" aria-label="Example: the output of pond thoughts">
-          <div class="cl-h">
-            <div class="cl-t"><code>pond thoughts</code></div>
-            <div class="where">a numbered list of your work, newest first</div>
-          </div>
-          <div class="cc" style="--sc:var(--c-context)">
-            <div class="cc-hd">
-              <div><div class="cc-t">1. Retry declined card payments</div><span class="pill">acme-app · 3 sessions</span></div>
-              <div class="hr"><span class="ago">2026-12-02 to 2026-12-08</span></div>
-            </div>
-            <div class="sec"><h5>From the sessions</h5>
-              <p><b>Asked</b>Why do card retries stop after a decline?</p>
-              <p><b>Left off</b>Get #412 reviewed, then merge it.</p>
-            </div>
-            <div class="sec"><h5>Named in the sessions</h5>
-              <p><span class="pill">PR</span><b>acme/acme-app#412</b></p>
-              <p><span class="pill">ticket</span><b>PAY-142</b></p>
-              <p><span class="pill">files</span><code>payments/retry.py</code>, <code>tests/test_retry.py</code></p>
-            </div>
-            <div class="sec"><h5>Link</h5>
-              <p><code>pond://thought/th_4f2a91…</code></p>
-            </div>
-            <div class="bar"><span class="bt pri">pond open 1</span><span class="bt">pond open 1 --new</span></div>
-          </div>
-          <div class="cc" style="--sc:var(--c-context)">
-            <div class="cc-hd">
-              <div><div class="cc-t">2. Upgrade Node to 22</div><span class="pill">billing-api · 1 session</span></div>
-              <div class="hr"><span class="ago">2026-11-30</span></div>
-            </div>
-          </div>
-        </article>
-      </div>
-    </div>
-    <div class="points">
-      <div class="rv"><h3>Joined across sessions</h3><p>A thought joins the agent sessions of one piece of work. It shows the pull requests, tickets and files that the sessions name.</p></div>
-      <div class="rv d1"><h3>Continue in one command</h3><p><code>pond open 2</code> resumes the newest session of thought 2 in a new tab. With <code>--new</code>, it starts a new session that reads the thought.</p></div>
-      <div class="rv d2"><h3>A link for each thought</h3><p>Paste a <code>pond://thought/</code> link into an agent session. The agent calls <code>recall</code> and gets the full context of the work. A <code>pond://session/…#12</code> link opens one exchange of a session.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- 03 MEMORY -->
-<section class="feat" id="memory" style="--c:var(--c-share)">
-  <div class="wrap">
-    <div class="sec-hd">
-      <div>
-        <div class="num rv"><b>03</b>Memory</div>
-        <h2 class="rv">Decide once.<br><em>Every session knows.</em></h2>
-      </div>
-      <p class="lede rv d1"><b>Your agent gets a memory or a decision when it applies</b>, not every memory at the start.</p>
-    </div>
-    <div class="trio">
-      <div class="share rv" aria-label="Example: remember writes a memory file">
-        <div class="sh-file"><svg><use href="#g-doc"/></svg><span><b>feedback_retry_policy.md</b><small>~/.claude/projects/…/memory</small></span></div>
-        <div class="sh-t"><code>remember</code> <span class="state" style="--sc:var(--c-share)">MCP tool</span></div>
-        <dl>
-          <div><dt>Rule</dt><dd>Back off 2 s, 4 s, then 8 s on a soft decline.</dd></div>
-          <div><dt>Why</dt><dd>PAY-142: retries stopped after the first decline.</dd></div>
-          <div><dt>Index</dt><dd>One line in MEMORY.md</dd></div>
-        </dl>
-        <p class="tip">To change a memory, the agent gives its id. <code>forget</code> moves a wrong memory to a trash folder, and <code>pond memory restore</code> brings it back.</p>
-      </div>
-      <div class="share rv d1" aria-label="Example: memory finds the memories for a topic">
-        <div class="sh-t"><code>memory</code> <span class="state" style="--sc:var(--c-share)">MCP tool</span></div>
-        <dl>
-          <div><dt>Topic</dt><dd>retry policy</dd></div>
-          <div><dt>Found</dt><dd>feedback_retry_policy.md</dd></div>
-          <div><dt>Sessions</dt><dd>2 sessions wrote or changed it</dd></div>
-          <div><dt>Named</dt><dd>PAY-142 · #412 · payments/retry.py</dd></div>
-        </dl>
-        <p class="tip">The agent calls <code>memory</code> at the start of a task in a repo, and before it relies on a rule from an earlier session.</p>
-      </div>
-      <div class="share rv d2" aria-label="Example: decisions finds what another session decided">
-        <div class="sh-t"><code>decisions</code> <span class="state" style="--sc:var(--c-share)">MCP tool</span></div>
-        <dl>
-          <div><dt>Topic</dt><dd>retry policy for webhooks</dd></div>
-          <div><dt>Found</dt><dd>2026-11-20 · what you asked, and the part of the reply about the topic</dd></div>
-          <div><dt>Link</dt><dd><code>pond://session/…#12</code>, the exchange where you decided</dd></div>
-        </dl>
-        <p class="tip">The agent calls <code>decisions</code> before it chooses a design, a threshold or a library. Then it does not decide the same thing again. <code>recall</code> on the link gives that prompt and its reply in full.</p>
-      </div>
-    </div>
-    <div class="points">
-      <div class="rv"><h3>State that evidence cannot show</h3><p><code>record_state</code> keeps the next step and the blocker of a piece of work. The next session reads it with the thought.</p></div>
-      <div class="rv d1"><h3>A prompt hook with a floor</h3><p>The hook adds a memory to a prompt only when its score is more than a measured floor. It starts in shadow mode: it logs the memories that it selects, and it shows nothing.</p></div>
-      <div class="rv d2"><h3>Four skills</h3><p><code>pond-search</code>, <code>pond-thoughts</code>, <code>pond-memory</code> and <code>pond-messages</code> tell your agent when to call each tool.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="feat band" id="sessions" style="--c:var(--c-agents)">
-  <div class="wrap">
-    <div class="sec-hd">
-      <div>
-        <div class="num rv"><b>04</b>Sessions</div>
-        <h2 class="rv">Two agents,<br><em>one repo.</em></h2>
-      </div>
-      <p class="lede rv d1"><b>Each session sees what the others do</b>, with no action from the agent.</p>
-    </div>
-    <div class="trio">
-      <div class="share rv" aria-label="Example: the other sessions that are active in the repo">
-        <div class="sh-t">Other sessions <span class="state" style="--sc:var(--c-agents)">with the prompt</span></div>
-        <dl>
-          <div><dt>Who</dt><dd>claude-code a390430c on main</dd></div>
-          <div><dt>Works on</dt><dd>Make fetch() retry when a request fails</dd></div>
-          <div><dt>Changed</dt><dd>client.py · 1 min ago</dd></div>
-        </dl>
-        <p class="tip">A new session gets this list with its first prompt, and again when the list changes.</p>
-      </div>
-      <div class="share rv d1" aria-label="Example: a warning when another session changed the same file">
-        <div class="sh-t">Same file <span class="state" style="--sc:var(--c-agents)">with the edit</span></div>
-        <dl>
-          <div><dt>File</dt><dd>client.py</dd></div>
-          <div><dt>Changed by</dt><dd>claude-code a390430c, less than 1 min ago</dd></div>
-          <div><dt>Advice</dt><dd>Read the file again. Keep its changes.</dd></div>
-        </dl>
-        <p class="tip">pond never blocks an edit. All worktrees of a repo count as one repo, so the warning also names a change on another branch.</p>
-      </div>
-      <div class="share rv d2" aria-label="Example: the result of a turn of another session">
-        <div class="sh-t">Turn result <span class="state" style="--sc:var(--c-agents)">with the next prompt</span></div>
-        <dl>
-          <div><dt>From</dt><dd>claude-code a390430c</dd></div>
-          <div><dt>Result</dt><dd>fetch() retries 4 times, with waits of 0.5, 1 and 2 s</dd></div>
-          <div><dt>Files</dt><dd>client.py</dd></div>
-        </dl>
-        <p class="tip">When a session ends a turn that changed files, the other sessions get the start of its answer one time. A session in another worktree does not have those files in its folder, so this tells it of the work.</p>
-      </div>
-    </div>
-    <div class="points">
-      <div class="rv"><h3>Decisions go across</h3><p><code>decisions</code> shows the decisions and the turn results of the other live sessions first. A session can also <code>post</code> a decision or a question. <a href="/docs/sessions/">How it works</a></p></div>
-      <div class="rv d1"><h3>Information, not orders</h3><p>Each card says that another session wrote it. It is not an instruction from you.</p></div>
-      <div class="rv d2"><h3>Two hooks, about 10 ms</h3><p>One hook runs with a prompt and one before a file edit. Nothing leaves your Mac.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- 05 MENU BAR -->
-<section class="feat" id="menu" style="--c:var(--c-owners)">
-  <div class="wrap">
-    <div class="sec-hd">
-      <div>
-        <div class="num rv"><b>05</b>Menu bar</div>
-        <h2 class="rv">Quiet,<br><em>and measured.</em></h2>
-      </div>
-      <div>
-        <p class="lede rv d1"><b>The menu shows the tokens and time that pond saved.</b> It shows no notifications.</p>
-        <p class="devnote rv d1">The savings are estimates, from a model of grep hunts in agent transcripts.</p>
-      </div>
-    </div>
-    <div class="trio">
-      <div class="share rv" aria-label="Example: the menu">
-        <div class="sh-t">Running · 1,204 sessions · 87 thoughts · 23 repos</div>
-        <dl>
-          <div><dt>Last day</dt><dd>42 queries · tokens ~31k saved, ~11k spent · time ~9 min saved, ~2 min spent</dd></div>
-          <div><dt>Last week</dt><dd>230 queries · tokens ~170k saved, ~60k spent · time ~49 min saved, ~12 min spent</dd></div>
-          <div><dt>Last month</dt><dd>910 queries · tokens ~680k saved, ~240k spent · time ~3.2 h saved, ~48 min spent</dd></div>
-        </dl>
-        <p class="tip">Settings… opens four tabs: General, Sources, File Types and Privacy.</p>
-      </div>
-      <div class="rv d1">
-        <div class="risk" aria-label="Measured: the first index of one repo, 0.21 and 0.22">
-          <div class="hd"><b>First index of one repo</b><span>0.21 and 0.22</span></div>
-          <div class="recall" style="margin-top:16px">
-            <div class="bar"><span>CPU s, 0.21</span><span class="t"><i style="--w:100%;background:var(--ink-3)"></i></span><b>64.1</b></div>
-            <div class="bar"><span>CPU s, 0.22</span><span class="t"><i style="--w:8%"></i></span><b>5.2</b></div>
-            <div class="bar"><span>Energy × s, 0.21</span><span class="t"><i style="--w:100%;background:var(--ink-3)"></i></span><b>2,730</b></div>
-            <div class="bar"><span>Energy × s, 0.22</span><span class="t"><i style="--w:14.5%"></i></span><b>396</b></div>
-          </div>
-          <p class="tip">0.22 used about 1/7 of the Energy Impact of 0.21 for the same index. When idle, it used almost none (0.02, against 9.4). These are not verified energy numbers: CPU seconds do not include GPU time.</p>
-        </div>
-      </div>
-      <div class="share rv d2" aria-label="The settings window">
-        <div class="sh-t">Settings</div>
-        <dl>
-          <div><dt>General</dt><dd>The status, and install or uninstall for Claude Code and Codex</dd></div>
-          <div><dt>Sources</dt><dd>Document folders, repos, where to find git repos, and folders of agent sessions</dd></div>
-          <div><dt>File Types</dt><dd>Read each type by content, by name, or not at all</dd></div>
-          <div><dt>Privacy</dt><dd>Folders to never open, and file patterns to never index</dd></div>
-        </dl>
-        <p class="tip">By default, Privacy keeps keys, password exports and recovery codes out of the index.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ALSO -->
-<section class="also">
-  <div class="wrap">
-    <h2 class="rv">And it stays out of your way.</h2>
-    <div class="tiles">
-      <div class="tile rv"><div class="g"><span class="pulse"></span></div><h3>Works on events</h3><p>File events and new lines in agent transcripts start the work. pond runs at background priority. One safety sweep runs every 6 hours.</p></div>
-      <div class="tile rv d1"><div class="g"><svg width="40" height="40" style="color:var(--ink)"><use href="#mark"/></svg></div><h3>Stays on your Mac</h3><p>No account, no cloud. One local model, EmbeddingGemma, makes the embeddings. pond has no text model.</p></div>
-      <div class="tile rv d2"><div class="g"><svg width="40" height="40" style="color:var(--ink)"><use href="#g-grid"/></svg></div><h3>Shares by project</h3><p>Put your repos into projects, and mark each one shared or local. <code>pond export</code> writes the sessions and memories of shared projects to a file. Side projects stay local. <a href="/docs/share/">Share rules</a></p></div>
     </div>
   </div>
 </section>
@@ -1029,105 +839,6 @@ document.addEventListener('click', e => {
   addEventListener('scroll', () => raf || (raf = requestAnimationFrame(tick)), {passive: true});
   addEventListener('resize', tick);
   tick();
-})();
-
-// the problem, then one thought. While the stage sticks, scroll progress p runs from 0 to 1:
-//   0 to .46   sessions, pull requests, tickets and files fly in and pile up, later ones higher, until they cover the headline
-//   .48 to .68 the unrelated ones fall away; the related ones (rel) pull into one point and are gone
-//   .5 to .63  the headline changes to the answer
-//   .66 to .92 the thought comes out below the text; its rows link in one by one along the line
-(() => {
-  const sec = document.querySelector('.pile');
-  if (!sec) return;
-  if (reduce) return sec.classList.add('still');
-  const stick = sec.querySelector('.stick'), layer = sec.querySelector('.notes'), card = sec.querySelector('.tcard');
-  const A = sec.querySelector('.a'), B = sec.querySelector('.b'), line = card.querySelector('.tl'), rows = [...card.querySelectorAll('li')];
-  const APP = {  // name, badge color, glyph (an icon id, or a letter)
-    claude: ['Claude Code session', '#d97757', '#g-term'], codex: ['Codex session', '#121211', '#g-term'],
-    pr: ['Pull request', '#24292f', '#g-pr'], ticket: ['Ticket', '#5f5e58', '#g-ticket'],
-    file: ['File', '#8d8b84', '#g-code'], branch: ['Branch', '#3d7bff', '#g-branch'], mem: ['Memory file', '#a35cff', '#g-doc'],
-  };
-  // [kind, title, body, related to the thought, time]; the related ones are the thought's rows, in the same words
-  const N = [
-    ['claude', 'Upgrade Node to 22', 'billing-api', 0, 'now'], ['ticket', 'PLAT-77', 'named in 1 session', 0, '2m'],
-    ['claude', 'Why do card retries stop after a decline?', 'acme-app', 1, '4m'], ['branch', 'spike-queue-v2', 'acme-app · 9 changed files', 0, '5m'],
-    ['mem', 'Use pnpm, not npm', 'billing-api', 0, '6m'], ['pr', 'acme/acme-app#398', 'Bump lodash', 0, '7m'],
-    ['codex', 'Fix the flaky checkout test', 'checkout-api', 0, '8m'], ['ticket', 'PAY-142', 'named in 2 sessions', 1, '9m'],
-    ['file', 'README.md', 'docs-site', 0, '10m'], ['claude', 'Rename the config keys', 'docs-site', 0, '11m'],
-    ['branch', 'fix-node-22', 'billing-api', 0, '12m'], ['codex', 'Write tests for soft declines', 'acme-app', 1, '13m'],
-    ['mem', 'Deploy on Tuesdays only', 'acme-app', 0, '14m'], ['ticket', 'ENG-512', 'named in 1 session', 0, '15m'],
-    ['file', 'docker-compose.yml', 'billing-api', 0, '16m'], ['file', 'payments/retry.py', 'edited in 2 sessions', 1, '17m'],
-    ['claude', 'Why is p95 latency high?', 'checkout-api', 0, '18m'], ['codex', 'Move cron to a queue', 'billing-api', 0, '19m'],
-    ['pr', 'acme/acme-app#412', 'Retry declined cards', 1, '20m'], ['file', 'tax/rates.py', 'billing-api', 0, '21m'],
-    ['ticket', 'PAY-139', 'named in 1 session', 0, '22m'], ['claude', 'Add backoff to retry.py', 'acme-app', 1, '23m'],
-    ['pr', 'acme/docs-site#77', 'Fix a typo in README', 0, '24m'], ['claude', 'Explain this stack trace', 'checkout-api', 0, '25m'],
-    ['mem', 'Tests need a local Postgres', 'acme-app', 0, '26m'], ['branch', 'pay-139-refund-timeout', 'billing-api', 0, '27m'],
-    ['codex', 'Rotate the API keys', 'ops', 0, '28m'], ['file', 'billing/worker.py', 'billing-api', 0, '29m'],
-    ['ticket', 'OPS-21', 'named in 1 session', 0, '30m'], ['claude', 'Review PR #401', 'acme-app', 0, '31m'],
-  ];
-  const small = matchMedia('(max-width:640px)').matches;
-  const list = small ? N.filter((n, i) => n[3] || i % 2) : N;
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const items = list.map(([app, title, body, rel, ago], i) => {
-    const [name, color, glyph] = APP[app];
-    const el = document.createElement('div');
-    el.className = 'note';
-    el.style.zIndex = i;
-    el.innerHTML = `<span class="ap" style="background:${color}">${glyph[0] === '#' ? `<svg><use href="${glyph}"/></svg>` : glyph}</span>`
-      + `<span class="h"><span>${name}</span><span>${ago}</span></span><b>${esc(title)}</b><p>${esc(body)}</p>`;
-    layer.append(el);
-    const k = i / list.length;
-    return {el, rel, k, s: .02 + k * .42, from: rnd() * Math.PI * 2, x: rnd() - .5, y: rnd(), rot: (rnd() - .5) * 38, fall: rnd() - .5};
-  });
-  const clamp = t => Math.min(1, Math.max(0, t)), ease = t => 1 - (1 - t) ** 3;
-  const back = t => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;  // lands with a small overshoot
-  let W, H, focus, raf = 0;
-  const measure = () => {
-    W = stick.offsetWidth; H = stick.offsetHeight;
-    focus = card.offsetTop + card.offsetHeight * .3 - H / 2;  // where the related ones join: the thread's top part
-  };
-  const frame = () => {
-    raf = 0;
-    const r = sec.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight));
-    const b = clamp((p - .48) / .2), spread = Math.min(W * .86, 1100);
-    for (const it of items) {
-      const a = clamp((p - it.s) / .07);
-      // the pile: early ones low, later ones higher, so it grows over the headline
-      const px = it.x * spread * (1 - .35 * it.k), py = H * (.32 - it.y * .2 - it.k * .42);
-      const fx = Math.cos(it.from) * Math.max(W, H) * .8, fy = Math.sin(it.from) * Math.max(W, H) * .8 - H * .25;
-      let x = fx + (px - fx) * back(a), y = fy + (py - fy) * back(a), rot = it.rot * (.4 + .6 * a), sc = 1, op = a > 0 ? 1 : 0;
-      if (b > 0) {
-        const e = ease(b);
-        if (it.rel) {
-          x += (0 - x) * e; y += (focus - y) * e; rot *= 1 - e; sc = 1 - .7 * e; op = 1 - clamp((b - .7) / .3);
-        } else {
-          x += it.fall * W * .6 * e; y += H * 1.1 * e * e; rot += it.fall * 90 * e; op = 1 - clamp(b * 1.4);
-        }
-      }
-      it.el.style.opacity = op;
-      it.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
-    }
-    const out = clamp((p - .5) / .05), swap = clamp((p - .56) / .07);  // the problem goes before the answer comes
-    A.style.opacity = 1 - out;
-    A.style.transform = `translateY(${(-out * 24).toFixed(1)}px)`;
-    B.style.opacity = swap;
-    B.style.transform = `translateY(${((1 - swap) * 24).toFixed(1)}px)`;
-    const c = ease(clamp((p - .66) / .12));
-    card.style.opacity = c;
-    card.style.transform = `translateY(${((1 - c) * 70).toFixed(1)}px) scale(${(.92 + .08 * c).toFixed(3)})`;
-    line.style.transform = `scaleY(${clamp((p - .7) / .2).toFixed(3)})`;
-    rows.forEach((row, k) => {
-      const t = clamp((p - .71 - k * .025) / .05);
-      row.style.opacity = t;
-      row.style.transform = `translateX(${((1 - t) * -14).toFixed(1)}px)`;
-    });
-  };
-  measure();
-  addEventListener('resize', () => { measure(); frame(); });
-  addEventListener('scroll', () => raf || (raf = requestAnimationFrame(frame)), {passive: true});
-  frame();
 })();
 
 // reveal on scroll
