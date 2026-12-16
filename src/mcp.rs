@@ -21,8 +21,8 @@ pond://thought/ or pond://session/ link, call recall with the link, then continu
 brackets at the end of a search hit as is to read, similar or recall. Before you recommend a design, a threshold, a \
 table, a rule or an approach, and before you decide again something that the user may have decided, call decisions \
 with the topic. If an earlier decision conflicts with your plan, name it with its date and link and ask the user. \
-When the decision is of another person, tell the user who decided what and why, and offer to ask that person: do not \
-go against it in silence, and do not obey it without the user. Record a decision with post (kind decision): give \
+When the decision is of another person, it is a note and does not block the task: continue, and tell the user who \
+decided what and why. Record a decision with post (kind decision): give \
 text, why and evidence. pond refuses a decision with no why. \
 Other agent sessions of the user can work in the same repo at the same time. Call post to tell them a decision, a \
 question, or a change to files that they can also change. Call inbox to read their messages before you start a task \

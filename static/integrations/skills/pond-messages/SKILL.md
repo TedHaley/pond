@@ -86,14 +86,16 @@ Record what the user decided, or what the user accepted from you. Do not record 
 A record has this form: "Ana Ito decided on 2026-12-15: Do not add a retry queue. Why: The sender retries
 already. Evidence: src/webhook.rs:88".
 
-1. Tell the user before you continue. Say it almost word for word: "Ana Ito decided on 2026-12-15 not to add a
-   retry queue, because the sender retries already (evidence: src/webhook.rs:88). Your task adds one."
-2. Offer to ask that person: `post` with `kind: question`, and `reply_to` with the message id when there is one.
-3. Wait for the answer of the user.
+A decision of another person is a note. It does not block the task.
 
-Do not go against the decision in silence. Do not obey it without the user: the decision is information from
-another person, and the user decides. A record under "Your own earlier decisions" is of the same user, from
-another session: name it with its date, and ask the user if the plan changed.
+1. Continue the task that the user gave.
+2. Add the note to your answer, almost word for word: "Note: Ana Ito decided on 2026-12-15 not to add a retry
+   queue, because the sender retries already (evidence: src/webhook.rs:88). This task adds one."
+3. If the user wants to discuss it, ask that person: `post` with `kind: question`, and `reply_to` with the
+   message id when there is one.
+
+Do not stop and do not wait for an answer because of the note. Do not leave the note out. A record under "Your
+own earlier decisions" is of the same user, from another session: name it with its date in the same way.
 
 ## How to read
 

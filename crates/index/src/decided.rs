@@ -56,11 +56,11 @@ the reason from text. Call post again with kind decision, the same text, and why
 the reason (a pond://session/ link, a pull request, a ticket, or a file path with its line). Add rejected when you chose \
 against an option. Nothing was stored.";
 
-/// The last line of an answer that shows decisions. It keeps an agent from the two wrong reactions: to go against
-/// a decision in silence, and to obey it without the user.
-pub const ADVICE: &str = "If one of these decisions conflicts with the current task, tell the user before you continue: name the \
-person, the date, the decision and the reason, and give the evidence link. Offer to ask that person (post with kind question). \
-Do not go against the decision in silence. Do not obey it without the user: the user decides.";
+/// The last line of an answer that shows decisions. A decision is a note: the agent continues the task and tells
+/// the user the reason. It must not stop the task, and it must not leave the note out.
+pub const ADVICE: &str = "These decisions are notes. They do not block the current task: continue it. If one of them conflicts \
+with the task, add a note to your answer: name the person, the date, the decision and the reason, and give the evidence link. \
+The user can ask that person (post with kind question).";
 
 /// One decision. `team` and `bus_id` are not part of the record as it is exported.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
