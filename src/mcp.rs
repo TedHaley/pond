@@ -315,8 +315,8 @@ mod tests {
         let names: Vec<&str> = TOOLS.iter().filter_map(|t| t["name"].as_str()).collect();
         let texts = [
             ("INSTRUCTIONS", INSTRUCTIONS),
-            ("pond-search", include_str!("../static/integrations/skills/pond-search/SKILL.md")),
-            ("pond-thoughts", include_str!("../static/integrations/skills/pond-thoughts/SKILL.md")),
+            ("pond-search", include_str!("../skills/pond-search/SKILL.md")),
+            ("pond-thoughts", include_str!("../skills/pond-thoughts/SKILL.md")),
         ];
         for (what, text) in texts {
             for tool in ["decisions", "recall"] {

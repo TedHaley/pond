@@ -41,6 +41,10 @@ curl -fsSL https://pond.wiki/install.sh | sh
 `~/.claude/CLAUDE.md` and the prompt hook in shadow mode. `pond uninstall --purge` removes all of them and the
 index.
 
+The repo is also an Agent Plugin ([agent-plugins.org](https://agent-plugins.org/specification), version 1.0.0).
+`plugin.json`, `mcp.json` and `skills/` are at the repo root. A client that loads Agent Plugins gets the MCP
+server and the four skills from a clone of the repo. The plugin starts the `pond` command, so install pond first.
+
 pond is the one store for the memories and decisions of all your agent tools. Install also adds a short block to
 `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.qwen/QWEN.md` and `~/.copilot/copilot-instructions.md`, for each
 of these agents that is installed. `pond import-memories` saves the notes that these files hold as pond memories.

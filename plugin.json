@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pond",
+  "version": "0.22.0",
+  "description": "pond gives your agent one index of your code, documents, memories, decisions and agent sessions on this Mac. It needs the `pond` command on your PATH.",
+  "author": {
+    "name": "Ted Haley"
+  },
+  "homepage": "https://pond.wiki",
+  "repository": "https://github.com/TedHaley/pond",
+  "license": "MIT",
+  "keywords": ["context", "memory", "search", "decisions", "mcp"]
+}
