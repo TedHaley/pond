@@ -23,7 +23,8 @@ It has four parts:
 - **Two hooks in Claude Code.** When you run more than one session in a repo, each session gets what the others
   work on, the result of their turns, and a warning when another session changed the file that it edits. pond
   reads this from the session transcripts.
-- **A menu bar item** that shows the state, the counts of your records and the settings.
+- **A menu bar item** that shows the state, the counts of your records and the net savings of your queries. It
+  continues one of your newest thoughts in a new terminal tab, and it opens the settings.
 
 Everything stays on your Mac. pond has one model, EmbeddingGemma, for the embeddings. It has no text model.
 
@@ -100,6 +101,11 @@ pond open 2 --new        # start a new session that reads thought 2
 pond recall 2            # print the full context of thought 2
 pond watch               # a list of the newest thoughts that refreshes itself
 ```
+
+pond records where each session ran: the terminal app, its pane and the entry point of the agent. The hooks and
+the MCP bridge send this, and the transcript gives the entry point. `pond open` opens a tab in the app of your
+terminal. `pond open --there` uses the app where the session ran. If the session still runs, `pond open` shows
+its pane and starts no new session. pond can show a pane in Rex and tmux.
 
 Each thought has a `pond://thought/th_…` link. Paste the link into an agent session to continue that work.
 

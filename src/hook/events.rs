@@ -80,6 +80,7 @@ pub fn client(event: &str, args: &[String], start: Instant) -> Result<String, St
     let total = Duration::from_millis(CLIENT_DEADLINE_MS).saturating_sub(since_spawn(start));
     body["deadline_ms"] = json!(total.as_millis() as u64);
     body["pids"] = json!(crate::agentpid::ancestors(crate::agentpid::DEPTH));
+    body["origin"] = crate::origin::here();
     let r = crate::http::local_deadline(port, "POST", &format!("/hook/{event}"), Some(&body.to_string()), Duration::from_millis(CONNECT_MS), total)?;
     if r.status != 200 {
         return Err(format!("status {}", r.status));
@@ -120,6 +121,7 @@ pub fn handle(event: &str, body: &[u8], env: &Env, t0: Instant, now: i64) -> Opt
     let repo = crate::bus::repo_of(cwd, env.home)?;
     if let Some(binds) = env.binds {
         let _ = crate::memstore::bind_at(binds, &session, Some(cwd), text("transcript_path"), None, now);
+        crate::origin::save(binds, &session, "hook", "", cwd, &v["origin"], now);
     }
     let reader = crate::bus::Reader::of_session(env.binds, &session);
     let main = v.get("agent_id").is_none_or(Value::is_null);

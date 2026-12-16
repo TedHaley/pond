@@ -103,7 +103,8 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
         ("POST", "/mcp") => {
             let q = |k: &str| req.query.get(k).cloned().unwrap_or_default();
             let conn = mcp::Conn { scope: q("scope"), cwd: q("cwd"), client: q("client"), id: q("conn"),
-                                   pids: crate::agentpid::parse(&q("pids")) };
+                                   pids: crate::agentpid::parse(&q("pids")),
+                                   origin: serde_json::from_str(&q("origin")).unwrap_or(Value::Null) };
             let Ok(msg) = serde_json::from_slice::<Value>(&req.body) else {
                 return (400, Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "parse error"}})));
             };
@@ -133,6 +134,16 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
             },
             (None, _) => (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))),
             (_, None) => (400, Some(json!({"detail": "the body must be a JSON object of settings"}))),
+        },
+        // The newest thoughts, for the menu bar item. This route records no usage: a menu that opens is not a lookup.
+        ("GET", "/thoughts") => match engine {
+            Some(e) => {
+                let limit = req.query.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(3).clamp(1, 30);
+                let mut cards = e.ix.thought_cards("", limit);
+                crate::origin::add_to_cards(&e.ix, crate::memstore::db(), &mut cards);
+                (200, Some(cards))
+            }
+            None => (200, Some(json!({"opening": true}))),
         },
         ("POST", "/memory/restore") => {
             let Some(e) = engine else { return (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))) };

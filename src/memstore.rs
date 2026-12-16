@@ -86,6 +86,7 @@ pub fn open(path: &Path) -> rusqlite::Result<Db> {
         let c = db.write();
         c.execute_batch(SCHEMA)?;
         c.execute_batch(index::decided::SCHEMA)?;
+        c.execute_batch(crate::origin::SCHEMA)?;
         // `index_line` came after the first stores were made
         let has: bool = c.prepare("SELECT 1 FROM pragma_table_info('memory_versions') WHERE name = 'index_line'")?.exists([])?;
         if !has {

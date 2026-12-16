@@ -39,6 +39,8 @@ pub struct Conn {
     pub id: String,
     /// The parent processes of the bridge, nearest first.
     pub pids: Vec<u32>,
+    /// The terminal and the entry point of the agent that started the bridge. Null when the caller is not a bridge.
+    pub origin: Value,
 }
 
 /// One JSON-RPC message. None for a notification, which gets no answer.
@@ -62,13 +64,20 @@ pub fn handle(msg: &Value, conn: &Conn, engine: Option<&Arc<Engine>>) -> Option<
                 None => Err("pond is opening its index; try again in a few seconds".into()),
             };
             let (n_results, results) = usage::take_note().unzip();
+            let session_id = usage::take_session().or_else(|| crate::memstore::db().and_then(|db| crate::memstore::bound_session(db, &conn.id)));
+            // Agents without hooks (Codex, Gemini CLI) give no session id here. The `conn:` key keeps their terminal,
+            // so that `origin::of` can find it later by agent and folder.
+            if let Some(db) = crate::memstore::db().filter(|_| conn.origin.is_object() && !conn.id.is_empty()) {
+                let key = session_id.as_deref().map_or_else(|| format!("conn:{}", conn.id), crate::memstore::raw_session);
+                crate::origin::save(db, &key, "mcp", &conn.client, &conn.cwd, &conn.origin, store::now() as i64);
+            }
             usage::record(usage::Call {
                 n_results, results,
                 source: "mcp", tool: name.to_string(), client: conn.client.clone(), conn: conn.id.clone(), cwd: conn.cwd.clone(),
                 scope: conn.scope.clone(), args: Value::Object(args.clone()), ms: t0.elapsed().as_secs_f64() * 1000.0,
                 ok: out.is_ok(), error: out.as_ref().err().cloned(),
                 out_chars: out.as_ref().map(|v| v.as_str().map_or_else(|| v.to_string().len(), str::len)).unwrap_or(0),
-                session_id: usage::take_session().or_else(|| crate::memstore::db().and_then(|db| crate::memstore::bound_session(db, &conn.id))),
+                session_id,
                 laps: None,
             });
             Ok(tool_result(out))
@@ -155,6 +164,7 @@ fn call(name: &str, a: &Map<String, Value>, conn: &Conn, e: &Arc<Engine>) -> Res
                 if let Some(db) = crate::memstore::db() {
                     crate::memtool::add_states(db, ix, &mut cards);
                 }
+                crate::origin::add_to_cards(ix, crate::memstore::db(), &mut cards);
                 cards
             };
             let query = match index::thoughts::link(&query) {
@@ -248,6 +258,7 @@ pub fn stdio(port: u16, scope: &str) {
     let conn = format!("{:x}", (store::now() * 1e6) as u64 & 0xffff_ffff_ffff);
     let mut client = String::new();
     let pids = crate::agentpid::ancestors(crate::agentpid::DEPTH).iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+    let origin = crate::http::encode(&crate::origin::here().to_string());
     let stdout = std::io::stdout();
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         if line.trim().is_empty() {
@@ -258,7 +269,7 @@ pub fn stdio(port: u16, scope: &str) {
         if client.is_empty() {
             client = msg.as_ref().and_then(|m| m["params"]["clientInfo"]["name"].as_str()).unwrap_or("").to_string();
         }
-        let url = format!("/mcp?scope={}&cwd={}&conn={conn}&client={}&pids={pids}", crate::http::encode(scope),
+        let url = format!("/mcp?scope={}&cwd={}&conn={conn}&client={}&pids={pids}&origin={origin}", crate::http::encode(scope),
                           crate::http::encode(&cwd), crate::http::encode(&client));
         let answer = crate::http::local(port, "POST", &url, Some(&line), std::time::Duration::from_secs(120));
         let out = match answer {
