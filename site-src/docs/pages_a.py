@@ -30,9 +30,9 @@ def page(slug, nav, title, desc, h1, lede, body, crumb="Docs"):
 
 
 page("", "Overview",
-     "pond docs: a local index and MCP server for Claude Code and Codex",
+     "pond docs: a local index and MCP server for Claude Code, Codex and other agents",
      "pond documentation. A free Mac app that indexes your code, documents and agent sessions, and gives "
-     "Claude Code and Codex search, thoughts and memory over MCP.",
+     "Claude Code, Codex and other coding agents search, thoughts and memory over MCP.",
      "pond documentation",
      "This page tells you what pond is, what its parts do, and where to start.",
      f"""
@@ -43,8 +43,8 @@ memories of your agents.</p>
 <p>pond is free and open source under the MIT license. It runs on a Mac with Apple silicon and macOS 14 or later.</p>
 
 <div class="cards">
-  <a href="/docs/install/"><b><i style="--c:var(--ink)"></i>Install</b><span>One command. It sets up Claude Code and Codex.</span></a>
-  <a href="/docs/agents/"><b><i style="--c:var(--c-agents)"></i>Agents</b><span>What install adds to Claude Code and Codex, and how to connect other MCP clients.</span></a>
+  <a href="/docs/install/"><b><i style="--c:var(--ink)"></i>Install</b><span>One command. It sets up Claude Code, Codex and eight more agents.</span></a>
+  <a href="/docs/agents/"><b><i style="--c:var(--c-agents)"></i>Agents</b><span>What install adds to each agent, and how to connect other MCP clients.</span></a>
   <a href="/docs/mcp-tools/"><b><i style="--c:var(--c-agents)"></i>MCP tools</b><span>The 19 tools, their arguments and what they return.</span></a>
   <a href="/docs/memory/"><b><i style="--c:var(--c-owners)"></i>Memory</b><span>How pond saves, finds and forgets the memories of your agents.</span></a>
 </div>
@@ -109,7 +109,7 @@ measured in agent transcripts.</p>
 
 <h2 id="what-gets-indexed">What pond indexes</h2>
 <ul>
-  <li><strong>Agent sessions:</strong> the Claude Code sessions in <code>~/.claude</code> and the Codex sessions in <code>~/.codex</code>. You can add other folders of sessions in Settings → Sources.</li>
+  <li><strong>Agent sessions:</strong> the sessions of Claude Code (<code>~/.claude</code>), Codex (<code>~/.codex</code>), Qwen Code (<code>~/.qwen</code>), Gemini CLI (<code>~/.gemini</code>) and GitHub Copilot CLI (<code>~/.copilot</code>). You can add other folders of sessions in Settings → Sources.</li>
   <li><strong>Git repositories:</strong> the repos below your home folder, to 4 folder levels. A repo with more than 5,000 tracked files is indexed only when an agent works in it, or when you add it.</li>
   <li><strong>Documents:</strong> the files in <code>~/Documents</code>, <code>~/Desktop</code>, <code>~/Downloads</code> and the folders that you add.</li>
   <li><strong>Images, video and audio:</strong> by content, only for the files that you use. A file is in use after 2 opens, 2 edits at least one hour apart, or 1 agent session. The other files in the folder of a file in use are also in use. pond downloads the image part or the sound part of the model when the first such file is in use.</li>
@@ -123,7 +123,7 @@ pond has no text model, and it needs no API key.</p>
 """)
 
 page("install", "Install",
-     "Install pond on a Mac: the MCP server for Claude Code and Codex",
+     "Install pond on a Mac: the MCP server for Claude Code, Codex and other agents",
      "Install pond with one command on a Mac with Apple silicon and macOS 14. What pond install changes, "
      "how to update, and how to uninstall.",
      "Install pond",
@@ -133,7 +133,7 @@ page("install", "Install",
 <ul>
   <li>A Mac with Apple silicon.</li>
   <li>macOS 14 or later.</li>
-  <li>Claude Code, Codex, or both. Install sets up only these two agents. Other MCP clients need a manual entry (see <a href="/docs/agents/#other-clients">Other MCP clients</a>).</li>
+  <li>One or more of these agents: Claude Code, Codex, Cursor, Gemini CLI, Qwen Code, Grok Build, GitHub Copilot CLI, VS Code, Hermes Agent and Muse Code. Other MCP clients need a manual entry (see <a href="/docs/agents/#other-clients">Other MCP clients</a>).</li>
 </ul>
 
 <h2 id="install">Install</h2>
@@ -142,7 +142,7 @@ page("install", "Install",
   <li>Open Terminal.</li>
   <li>Run the install script:
 {pre("curl -fsSL https://pond.wiki/install.sh | sh")}</li>
-  <li>Start a new Claude Code or Codex session. An agent loads its MCP servers when it starts, so a session that is open now does not have the tools.</li>
+  <li>Start a new session in your agent. An agent loads its MCP servers when it starts, so a session that is open now does not have the tools.</li>
 </ol>
 <p>The script downloads the latest <code>Pond.dmg</code> from GitHub Releases. It copies the app to
 <code>~/Applications</code>, then runs <code>pond install</code> from the app. At the end, it opens the app.</p>
@@ -174,14 +174,16 @@ target/release/pond install''')}
     ["Adds a LaunchAgent that starts the daemon at login", "<code>~/Library/LaunchAgents/wiki.pond.plist</code>"],
     ["Adds the MCP server for Claude Code", "<code>~/.claude.json</code>, through <code>claude mcp add --scope user</code>"],
     ["Adds the MCP server for Codex", "<code>~/.codex/config.toml</code>, between <code># pond:start</code> and <code># pond:end</code>"],
-    ["Adds the four skills", "<code>~/.agents/skills</code>, with links in <code>~/.claude/skills</code> and <code>~/.codex/skills</code>"],
+    ["Adds the MCP server for Cursor, Gemini CLI, Qwen Code, Grok Build, GitHub Copilot CLI, VS Code, Hermes Agent and Muse Code", 'The config file of each agent (see <a href="/docs/agents/#more-agents">More agents</a>)'],
+    ["Adds the four skills", "<code>~/.agents/skills</code>, with links in <code>~/.claude/skills</code>, <code>~/.codex/skills</code> and <code>~/.copilot/skills</code>"],
     ["Adds a memory block", "<code>~/.claude/CLAUDE.md</code>, between <code>&lt;!-- pond:memory:start --&gt;</code> markers"],
+    ["Adds a short memory and decisions block for Codex, Gemini CLI, Qwen Code and GitHub Copilot CLI", 'The user instruction file of each agent, between the same markers (see <a href="/docs/memory/#other-agents">Memory for every agent</a>)'],
     ["Adds the prompt hook in shadow mode", "<code>UserPromptSubmit</code> in <code>~/.claude/settings.json</code>"],
 ])}
 <ul>
   <li>Install skips an agent that is not installed.</li>
   <li>Install does not change an MCP server or a skill named <code>pond</code> that it did not add. It stops with an error that tells you what to remove.</li>
-  <li>Before install changes a file in <code>~/.claude</code>, it keeps a copy in <code>~/.pond/backup</code>. It keeps the 5 newest copies of each file.</li>
+  <li>Before install changes a file of an agent, it keeps a copy in <code>~/.pond/backup</code>. It keeps the 5 newest copies of each file.</li>
   <li>Install does not change <code>settings.json</code> if the file is not in the 2-space JSON layout that Claude Code writes.</li>
   <li>The prompt hook starts in shadow mode. It finds memories and logs them, but it shows nothing. See <a href="/docs/memory/#prompt-hook">The prompt hook</a>.</li>
   <li>Install leaves Claude Code auto memory (<code>autoMemoryEnabled</code>) on. <code>pond install --memory</code> turns it off, but only after all its checks pass. See <a href="/docs/memory/#auto-memory">Auto memory</a>.</li>
@@ -195,12 +197,13 @@ Install does not change your shell files.</p></div>
 <h2 id="commands">Commands</h2>
 {table(["Command", "What it does"], [
     ["<code>pond install [--memory]</code>", "Adds the parts in the table above."],
-    ["<code>pond status</code>", "Shows the daemon, the index, the model download, the prompt hook and auto memory."],
+    ["<code>pond status</code>", "Shows the daemon, the index, the model download, the prompt hook, auto memory and the MCP server in each agent that has a config file."],
     ["<code>pond uninstall [--purge]</code>", "Removes what install added. <code>--purge</code> also removes the index."],
     ["<code>pond search &lt;query&gt;</code>", "Searches the index, as an agent does. Options: <code>--kind code|doc|session</code>, <code>--limit 8</code>."],
     ["<code>pond thoughts</code>, <code>open</code>, <code>recall</code>, <code>watch</code>, <code>name</code>", 'Your work across sessions (see <a href="/docs/thoughts/#cli">Thoughts</a>).'],
     ["<code>pond decisions &lt;topic&gt;</code>", "Earlier decisions about a topic. Options: <code>--limit 8</code>, <code>--since 2w</code>, <code>--project name</code>."],
     ["<code>pond memory restore &lt;id&gt;</code>", 'Writes a forgotten memory file back (see <a href="/docs/memory/#forget">Forget and restore</a>).'],
+    ["<code>pond import-memories</code>", 'Saves the notes of <code>~/.codex/AGENTS.md</code>, <code>~/.gemini/GEMINI.md</code> and <code>~/.qwen/QWEN.md</code> as memories. It only reads these files. Option: <code>--dry-run</code> (see <a href="/docs/memory/#other-agents">Memory for every agent</a>).'],
     ["<code>pond artifacts [query]</code>", 'Lists your artifacts, newest first, each with its local URL. The query is text in the title (see <a href="/docs/share/#artifacts">Artifacts</a>).'],
     ["<code>pond publish &lt;file.html&gt;</code>", "Makes an artifact from an HTML file. Options: <code>--title T</code>, <code>--id ID</code> (adds a version to that artifact)."],
     ["<code>pond export</code>", 'Writes all your session and memory chunks, with their vectors, and your artifacts as JSONL. It has no filter, and it sends nothing on the network. Options: <code>--since</code> RFC 3339 time, <code>--out FILE</code> (default stdout). See <a href="/docs/share/">Export and artifacts</a>.'],

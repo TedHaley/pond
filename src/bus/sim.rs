@@ -40,7 +40,9 @@ impl Sim {
         std::fs::create_dir_all(app.join(".git")).unwrap();
         std::fs::write(app.join(".git/config"), "[remote \"origin\"]\n\turl = git@github.com:me/app.git\n").unwrap();
         std::fs::write(app.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-        Sim { dir, home, app, binds: Db::memory(crate::memstore::SCHEMA).unwrap(), edits: Default::default() }
+        let binds = Db::memory(crate::memstore::SCHEMA).unwrap();
+        binds.write().execute_batch(index::decided::SCHEMA).unwrap();
+        Sim { dir, home, app, binds, edits: Default::default() }
     }
 
     pub fn repo(&self) -> String {

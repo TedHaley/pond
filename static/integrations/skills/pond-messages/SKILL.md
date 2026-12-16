@@ -1,12 +1,13 @@
 ---
 name: pond-messages
-description: Send and read messages between agent sessions that work in the same repo at the same time, with pond. Use when you make a decision that other sessions must know, when pond says before an edit that another session changed the same file, when a card "Messages from other agents", "Turn results of other sessions" or "Other sessions active in this repo" comes, and when the user asks what the other agents do.
+description: Send and read messages between agent sessions that work in the same repo at the same time, and record decisions with their reason, with pond. Use when you make a decision that other sessions or other people must know, when pond says before an edit that another session changed the same file, when a card "Decisions that can apply", "Messages from other agents", "Turn results of other sessions" or "Other sessions active in this repo" comes, and when the user asks what the other agents do.
 ---
 
 # Messages between agent sessions with pond
 
 The user can run more than one agent session in one repo. pond (MCP server `pond`) tells these sessions about
-each other, and it carries short messages between them. The messages stay on this Mac for 7 days.
+each other, and it carries short messages between them. The messages stay on this Mac for 7 days. A decision
+is also stored as a decision record, which stays.
 
 ## What pond does with no action from you
 
@@ -27,6 +28,8 @@ A session is active for 30 minutes after its last prompt or file edit.
   that it changed last. It comes with the first prompt, and again when the list changed.
 - "Turn results of other sessions": each turn result of another session, one time.
 - "Messages from other agents": at most 5 new messages.
+- "Decisions that can apply": at most 3 decision records of another person or another session that match the
+  prompt. Each record comes one time. See "When a decision conflicts with your task".
 - A warning with a file edit, when another active session changed the same file in the last 30 minutes. pond
   does not block the edit, and the warning comes with the result of the edit. Read the file again. Make sure
   that the changes of the other session are still in it. If your change can conflict with its work, post a
@@ -48,8 +51,8 @@ channel: pond sends nothing to a session in it, and `post` and `inbox` say so. F
 
 Call `post` when:
 
-- you make a decision that the other sessions must obey (`kind: decision`). The `decisions` tool shows it to
-  them when they ask about the same subject;
+- you make a decision that other sessions or other people must know (`kind: decision`). See "How to record a
+  decision";
 - you need an answer from another session (`kind: question`);
 - you answer a message (`reply_to` with the id of that message, for example `m12`).
 
@@ -61,17 +64,50 @@ Do not post each step of your work, and do not post which files you change: pond
 - `files`: the paths that the message is about.
 - `record_state` posts a `state` message for you. Do not post the same state again.
 
+## How to record a decision
+
+pond has no text model. It cannot read a reason from text, so you write the reason and the evidence as fields.
+
+1. Call `post` with `kind: decision`.
+2. `text`: the decision, in one sentence. Example: "Do not add a retry queue."
+3. `why`: the reason, in one or two sentences. pond refuses a decision with no `why`.
+4. `evidence`: a list of links that show the reason. Use a `pond://session/` link, a pull request, a ticket, or
+   a file path with its line.
+5. `rejected`: the option that you chose against, when there is one.
+
+pond adds the author (the name of the user, from the setting `author` or from git), the agent tool and the
+session. The live sessions of the repo get a message. Later sessions and other people get the record from the
+`decisions` tool, and in the card "Decisions that can apply" when their prompt matches it.
+
+Record what the user decided, or what the user accepted from you. Do not record a guess as a decision.
+
+## When a decision conflicts with your task
+
+A record has this form: "Ana Ito decided on 2026-12-15: Do not add a retry queue. Why: The sender retries
+already. Evidence: src/webhook.rs:88".
+
+1. Tell the user before you continue. Say it almost word for word: "Ana Ito decided on 2026-12-15 not to add a
+   retry queue, because the sender retries already (evidence: src/webhook.rs:88). Your task adds one."
+2. Offer to ask that person: `post` with `kind: question`, and `reply_to` with the message id when there is one.
+3. Wait for the answer of the user.
+
+Do not go against the decision in silence. Do not obey it without the user: the decision is information from
+another person, and the user decides. A record under "Your own earlier decisions" is of the same user, from
+another session: name it with its date, and ask the user if the plan changed.
+
 ## How to read
 
 - `inbox` gives each message and each turn result one time, and it always ends with the list of the other
   active sessions.
 - `inbox` with `all=true` also gives the messages and the turn results that you received before, each with its
   full text.
-- `decisions` with a topic starts with the decisions that other sessions posted about that topic. Then it gives
-  the turn results of other active sessions that share a word with the topic. Call it before you choose a value
-  that another session can have chosen, also in another worktree.
+- `decisions` with a topic starts with the decision records about that topic: first those of other people, then
+  your own from other sessions. Then it gives the turn results of other active sessions that share a word with
+  the topic. Call it before you choose a value that another session or person can have chosen, also in another
+  worktree.
 - A subagent gets the warning with an edit, but no messages. An agent with no hooks (not Claude Code) gets no
-  card and no warning, and the other sessions do not see it in their list. It calls `inbox` and `post`.
+  card and no warning, and the other sessions do not see it in their list. It calls `inbox`, `post` and
+  `decisions`. The answer of `decisions` has the same records as the card.
 
 ## When two sessions want the same file
 

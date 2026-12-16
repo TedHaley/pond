@@ -204,7 +204,8 @@ pub fn glob(root: &Path, pattern: &str) -> Vec<PathBuf> {
 /// Which agent's transcripts a folder holds, and the folder its glob starts from (a config folder such as ~/.claude
 /// holds them in projects/, ~/.codex in sessions/).
 pub fn detect_sessions(folder: &Path) -> Option<(String, PathBuf)> {
-    for (name, sub) in [("codex", "sessions"), ("qwen", "projects"), ("claude", "projects")] {
+    // The order matters: Qwen Code's glob also matches Gemini CLI files, and Claude Code's matches Copilot CLI files.
+    for (name, sub) in [("codex", "sessions"), ("gemini", "tmp"), ("qwen", "projects"), ("copilot", "session-state"), ("claude", "projects")] {
         let pat = SESSION_GLOB.iter().find(|(n, _)| *n == name).map(|(_, g)| *g).unwrap_or("");
         for root in [folder.join(sub), folder.to_path_buf()] {
             if root.is_dir() && !glob(&root, pat).is_empty() {
@@ -228,12 +229,17 @@ impl Index {
                 if f.components().any(|c| c.as_os_str() == "subagents") {
                     continue;
                 }
-                let cwd = if name == "codex" {
+                let cwd = if name == "codex" || name == "copilot" {
+                    let (outer, inner) = if name == "codex" { ("payload", None) } else { ("data", Some("context")) };
                     std::fs::read_to_string(&f).ok().and_then(|t| {
                         let first = t.lines().next().unwrap_or("{}").to_string();
                         serde_json::from_str::<Value>(&first).ok()
-                    }).and_then(|v| v.get("payload").and_then(|p| p.get("cwd")).and_then(Value::as_str).map(String::from))
-                        .unwrap_or_default()
+                    }).and_then(|v| {
+                        let holder = v.get(outer)?;
+                        inner.map_or(Some(holder), |k| holder.get(k))?.get("cwd").and_then(Value::as_str).map(String::from)
+                    }).unwrap_or_default()
+                } else if name == "gemini" {
+                    crate::parsers::gemini_project(&f)
                 } else {
                     let proj = f.strip_prefix(&root).ok().and_then(|r| r.components().next())
                         .map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
@@ -364,6 +370,27 @@ mod tests {
         assert_eq!(glob(&dir, "*/chats/*.jsonl").len(), 1);
         assert_eq!(glob(&dir, "**/rollout-*.jsonl").len(), 1);
         assert_eq!(detect_sessions(&dir).map(|x| x.0), Some("codex".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn detects_the_agent_of_a_folder_whose_files_fit_two_globs() {
+        let dir = std::env::temp_dir().join(format!("detect-test-{}", std::process::id()));
+        let (gemini, copilot, qwen) = (dir.join("g/.gemini"), dir.join("c/.copilot"), dir.join("q/.qwen"));
+        std::fs::create_dir_all(gemini.join("tmp/shop/chats")).unwrap();
+        std::fs::write(gemini.join("tmp/shop/chats/session-2026-11-02T09-15-0a1b2c3d.jsonl"), "").unwrap();
+        std::fs::create_dir_all(copilot.join("session-state/7f3e9a10")).unwrap();
+        std::fs::write(copilot.join("session-state/7f3e9a10/events.jsonl"), "").unwrap();
+        std::fs::create_dir_all(qwen.join("projects/-work-shop/chats")).unwrap();
+        std::fs::write(qwen.join("projects/-work-shop/chats/0a1b2c3d.jsonl"), "").unwrap();
+        assert_eq!(detect_sessions(&gemini), Some(("gemini".to_string(), gemini.join("tmp"))));
+        assert_eq!(detect_sessions(&copilot), Some(("copilot".to_string(), copilot.join("session-state"))));
+        assert_eq!(detect_sessions(&copilot.join("session-state")).map(|x| x.0), Some("copilot".to_string()));
+        assert_eq!(detect_sessions(&qwen).map(|x| x.0), Some("qwen".to_string()));
+        let cfg = crate::Config::new(serde_json::json!({}), dir.join("g"));
+        let found = crate::sessions::discover(&cfg);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "gemini");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

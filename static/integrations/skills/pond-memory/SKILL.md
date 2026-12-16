@@ -8,6 +8,11 @@ description: Save, update, find and forget memories with pond. Use when the user
 pond (MCP server `pond`) keeps memories as Claude Code memory files in `~/.claude/projects/*/memory`. Save them with `remember`,
 find them with `memory`, and remove a wrong one with `forget`.
 
+pond is the one memory for all the agent tools of the user, not only for Claude Code. Codex, Gemini CLI, Qwen
+Code and the other tools with the pond MCP server use the same tools and get the same memories. The command
+`pond import-memories` saves the notes of `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` and `~/.qwen/QWEN.md` as
+memories, one time.
+
 ## When to save
 
 Save a memory when:
@@ -15,7 +20,8 @@ Save a memory when:
 - the user corrects you ("no, do X");
 - the user confirms an approach that you suggested;
 - the user states a preference;
-- the user makes a decision. Write the reason;
+- the user makes a decision. Write the reason. When other sessions or other people must know it, also record
+  it with `post` (kind `decision`, with `why` and `evidence`): see skill pond-messages;
 - you learn a project fact that you will need again. Write absolute dates (YYYY-MM-DD);
 - you learn a reference: a URL, a dashboard, a ticket key, an owner;
 - you learn a fact about the user.

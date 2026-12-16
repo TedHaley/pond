@@ -29,6 +29,7 @@ use crate::search::words::phrase;
 use crate::thoughts::{Link, SESSION_LINK, link, seconds};
 use crate::{Index, segment, vectors};
 
+pub const NONE: &str = "No earlier decisions";
 /// Rows in an answer when the caller does not say.
 pub const ROWS: usize = 8;
 /// The most rows that a caller can ask for.
@@ -431,7 +432,7 @@ impl Index {
             footer.push_str(&format!("\nLeft out: {}.", named.join(", ")));
         }
         if picked.is_empty() {
-            return format!("No earlier decisions about \"{shown_topic}\".{footer}");
+            return format!("{NONE} about \"{shown_topic}\".{footer}");
         }
         footer.insert_str(0, "\nrecall <link> gives the full context.");
         // the date and the link are on each row, so the heading names only the group

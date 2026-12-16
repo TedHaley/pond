@@ -12,9 +12,11 @@ When a user asks you to install pond, run this command:
 curl -fsSL https://pond.wiki/install.sh | sh
 ```
 
-The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pond install`. `pond install` adds the `pond` command link, a LaunchAgent for the daemon, the MCP server for Claude Code and Codex, three skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pond status` shows the progress of the first index. `pond uninstall --purge` removes all of it and the index.
+The command downloads Pond.dmg, copies the app to `~/Applications` and runs `pond install`. `pond install` adds the `pond` command link, a LaunchAgent for the daemon, the MCP server for each agent that it finds, four skills, a memory block in `~/.claude/CLAUDE.md` and a prompt hook in shadow mode. Start a new agent session to load the MCP server. `pond status` shows the progress of the first index. `pond uninstall --purge` removes all of it and the index.
 
 To install from the disk image, download the app from https://github.com/TedHaley/pond/releases/latest. Then click "Install for Claude Code and Codex…" in Settings → General of the menu bar item.
+
+`pond install` adds the MCP server to these agents, and skips each one that is not installed: Claude Code, Codex, Cursor, Gemini CLI, Qwen Code, Grok Build, GitHub Copilot CLI, VS Code, Hermes Agent and Muse Code. pond indexes the sessions of Claude Code, Codex, Qwen Code, Gemini CLI and GitHub Copilot CLI. The memory block and the hooks are for Claude Code only.
 
 Other MCP clients can run `pond mcp`, which serves the same tools over stdio.
 
@@ -33,7 +35,7 @@ Work across sessions:
 - `thoughts`: the user's thoughts, that is, pieces of work joined across agent sessions. Each card has what the user asked first, where they left off, the pull requests, tickets and files that the sessions name, and a `pond://thought/` link.
 - `recall`: the full context of one thought, from its id, a pasted `pond://` link, or words that describe the work. A `pond://session/<id>#<k>` link gives exchange k of that session: the prompt and the reply in full, with the prompts before and after it.
 - `name_thought`: save a name for a thought.
-- `decisions`: earlier decisions about a topic from the user's other agent sessions and memory files. Call it before you choose a design, a threshold, a library or an approach. Each row links to the exchange that matched.
+- `decisions`: earlier decisions about a topic from the user's other agent sessions and memory files. Call it before you choose a design, a threshold, a library or an approach. Each row links to the exchange that matched. The decision records come first: "<person> decided on <date>: <decision>. Why: <reason>. Evidence: <links>". When a record of another person conflicts with the task, tell the user who decided what and why, and offer to ask that person.
 
 Memory:
 
@@ -44,7 +46,7 @@ Memory:
 
 Parallel sessions:
 
-- `post`: tell the other agent sessions in this repo a decision, a question or a note. One line, 600 characters at most.
+- `post`: tell the other agent sessions in this repo a decision, a question or a note. One line, 600 characters at most. The kind `decision` also stores a decision record. It needs `why` (the reason), and it takes `evidence` (links) and `rejected`. pond refuses a decision with no `why`.
 - `inbox`: the messages and turn results of other sessions that this session did not get yet, and the list of the other active sessions.
 
 In Claude Code, two hooks do the rest with no tool call. Each session gets the list of the other active sessions in the repo, the result of each turn of another session that changed files, and a warning when another session changed the file that it edits. pond reads this from the session transcripts. All worktrees of a repo share one channel. Nothing leaves the Mac.
@@ -66,7 +68,7 @@ The full list, with arguments: https://pond.wiki/docs/mcp-tools/
 
 ## Command line
 
-`pond install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `artifacts [query]`, `publish <file.html>`, `export`, `cloud <args...>`, `serve` and `mcp`.
+`pond install`, `status`, `uninstall`, `search <query>`, `thoughts [query]`, `watch`, `open <thought>`, `recall <thought>`, `decisions <topic>`, `name <thought> <name>`, `memory restore <id>`, `import-memories`, `artifacts [query]`, `publish <file.html>`, `export`, `cloud <args...>`, `serve` and `mcp`.
 
 ## Export and artifacts
 
@@ -80,7 +82,7 @@ One run on one Mac (Apple M4 Max), a first index of one repo of 238 files: 0.22 
 
 - [Overview](https://pond.wiki/docs/): what pond is and its parts
 - [Install](https://pond.wiki/docs/install/): requirements, install, update and uninstall
-- [Agents](https://pond.wiki/docs/agents/): what `pond install` adds to Claude Code and Codex, and other MCP clients
+- [Agents](https://pond.wiki/docs/agents/): what `pond install` adds to each agent, which sessions pond indexes, and other MCP clients
 - [MCP tools](https://pond.wiki/docs/mcp-tools/): every tool, its arguments and what it returns
 - [Thoughts](https://pond.wiki/docs/thoughts/): work joined across agent sessions
 - [Parallel sessions](https://pond.wiki/docs/sessions/): how sessions in one repo see the work of the others

@@ -12,6 +12,9 @@
 //! 3. One `"type":"session"` line for each exchange (a prompt and its reply). Its id is `<session>#<k>`.
 //! 4. One `"type":"memory"` line for each memory chunk. Its id is `<memory>#<chunk>`.
 //! 5. One `"type":"artifact"` line for the live version of each artifact.
+//! 6. One `"type":"skill"` line for each of the user's own skills.
+//! 7. One `"type":"decision"` line for each decision record of store.db: the author, the decision, the reason, the
+//!    evidence links and the rejected option. A reader of version 1 that does not know the type skips the line.
 //!
 //! `rels` names the repo and the path of the working folder and of each touched file. `prs` and `tickets` are the
 //! pull requests and tickets that the text names, at most 20 of each. A record with no vector or no time has
@@ -24,7 +27,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use store::rusqlite::{self, Connection, OpenFlags};
 
-use crate::{artifacts, family, memory, skills, thoughts, vectors};
+use crate::{artifacts, decided, family, memory, skills, thoughts, vectors};
 
 /// The version of the contract. It goes up when a reader of version 1 cannot read the new lines.
 pub const VERSION: u32 = 1;
@@ -94,6 +97,25 @@ pub enum Line {
     Memory(Record),
     Artifact(Artifact),
     Skill(Skill),
+    Decision(Decision),
+}
+
+/// A decision line: one record of `decided`. `prs` and `tickets` are the ones that its text and its evidence name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Decision {
+    pub id: String,
+    pub author: String,
+    pub client: Option<String>,
+    pub session: Option<String>,
+    pub branch: Option<String>,
+    pub what: String,
+    pub why: String,
+    pub evidence: Vec<String>,
+    pub rejected: Option<String>,
+    pub created_at: Option<String>,
+    pub rels: Vec<Rel>,
+    pub prs: Vec<String>,
+    pub tickets: Vec<String>,
 }
 
 /// A skill line: one of the user's own skills, with the text of its files.
@@ -115,6 +137,7 @@ pub struct Counts {
     pub memories: usize,
     pub artifacts: usize,
     pub skills: usize,
+    pub decisions: usize,
 }
 
 /// The options of a run.
@@ -367,9 +390,32 @@ pub fn run_skills(home: &Path, opts: &Opts, repos: &mut Repos, out: &mut Sink) -
     Ok(n)
 }
 
+/// Give `out` one line for each decision record of the data folder `data`, newest first. Ok is the number of
+/// lines.
+pub fn run_decisions(data: &Path, opts: &Opts, repos: &mut Repos, out: &mut Sink) -> Result<usize, String> {
+    let mut n = 0;
+    for d in decided::read_store(data)? {
+        let created_at = chrono::DateTime::from_timestamp(d.at, 0).map(utc);
+        if opts.too_old(created_at.as_deref()) {
+            continue;
+        }
+        let (mut prs, mut tickets) = (Vec::new(), Vec::new());
+        // The agent wrote the record for the user, so a ticket key in it counts, as in a memory.
+        refs(&d.topic_text(), true, &mut prs, &mut tickets);
+        let rels = rels_of(repos, d.cwd.as_deref().unwrap_or(""), &[]);
+        out(&Line::Decision(Decision {
+            id: d.id, author: d.author, client: d.client, session: d.session, branch: d.branch, what: d.what, why: d.why,
+            evidence: d.evidence, rejected: d.rejected, created_at, rels, prs, tickets,
+        }))?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 /// The summary of an export, for stderr.
 pub fn summary(c: &Counts) -> String {
-    format!("exported {} thoughts, {} session lines, {} memory chunks, {} artifacts, {} skills", c.thoughts, c.sessions, c.memories, c.artifacts, c.skills)
+    format!("exported {} thoughts, {} session lines, {} memory chunks, {} artifacts, {} skills, {} decisions",
+            c.thoughts, c.sessions, c.memories, c.artifacts, c.skills, c.decisions)
 }
 
 /// A new file that only the user can read (mode 0600). A file that exists is made empty first.
@@ -414,6 +460,7 @@ pub fn export(data: &Path, home: &Path, app: &str, opts: &Opts, out: Option<&Pat
     };
     counts.artifacts = run_artifacts(data, opts, &mut repos, &mut put)?;
     counts.skills = run_skills(home, opts, &mut repos, &mut put)?;
+    counts.decisions = run_decisions(data, opts, &mut repos, &mut put)?;
     w.flush().map_err(|e| e.to_string())?;
     let note = if index.is_none() { format!("\n{} does not exist: the export has no sessions and no memories", data.join("index.db").display()) } else { String::new() };
     Ok(format!("{}{note}", summary(&counts)))
@@ -505,7 +552,7 @@ mod tests {
     #[test]
     fn a_run_writes_every_record_in_the_shape_of_the_contract() {
         let (got, counts) = lines(&index(), &Opts::default());
-        assert_eq!(counts, Counts { thoughts: 0, sessions: 4, memories: 3, artifacts: 0, skills: 0 });
+        assert_eq!(counts, Counts { thoughts: 0, sessions: 4, memories: 3, ..Default::default() });
         let ids: Vec<&str> = got.iter().map(|v| v["id"].as_str().unwrap()).collect();
         assert_eq!(ids, ["claude:s1#0", "claude:s1#1", "claude:s2#0", "claude:s3#0",
                          "claude:memory/-Users-me/home#0", "claude:memory/-w-app/rule#0", "claude:memory/-w-app/rule#1"]);
@@ -604,6 +651,45 @@ mod tests {
 
     fn file_lines(p: &Path) -> Vec<Value> {
         std::fs::read_to_string(p).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    }
+
+    #[test]
+    fn a_decision_record_is_exported_with_its_reason_and_evidence() {
+        let data = scratch("decisions");
+        let db = store::Db::open(&data.join("store.db"), decided::SCHEMA, 1).unwrap();
+        let new = decided::New {
+            author: "Ana Ito", client: "codex", session: Some("s-9"), repo: Some("github.com/me/app"), cwd: "/w/app", branch: Some("main"),
+            what: "do not add a retry queue", why: "the sender retries already (APP-7)",
+            evidence: vec!["https://github.com/Me/App/pull/12".into(), "/w/app/src/queue.rs:40".into()], rejected: "a queue in the worker",
+        };
+        let old = decided::check(&decided::New { what: "an older choice", ..new.clone() }, 1_700_000_000).unwrap();
+        let d = decided::check(&new, 1_797_000_000).unwrap();
+        decided::add(&db, &old).unwrap();
+        decided::add(&db, &d).unwrap();
+        let mut got: Vec<Value> = Vec::new();
+        let mut put = |l: &Line| {
+            got.push(serde_json::from_str(&serde_json::to_string(l).unwrap()).unwrap());
+            Ok(())
+        };
+        assert_eq!(run_decisions(&data, &Opts::default(), &mut fake_repos(), &mut put), Ok(2));
+        assert_eq!(keys(&got[0]), ["type", "id", "author", "client", "session", "branch", "what", "why", "evidence", "rejected", "created_at",
+                                   "rels", "prs", "tickets"]);
+        assert_eq!(got[0], json!({
+            "type": "decision", "id": d.id, "author": "Ana Ito", "client": "codex", "session": "s-9", "branch": "main",
+            "what": "do not add a retry queue", "why": "the sender retries already (APP-7)",
+            "evidence": ["https://github.com/Me/App/pull/12", "/w/app/src/queue.rs:40"], "rejected": "a queue in the worker",
+            "created_at": "2026-12-11T14:40:00.000Z", "rels": [{"repo": "github.com/me/app", "path": "/w/app"}],
+            "prs": ["github.com/me/app/pull/12"], "tickets": ["APP-7"],
+        }));
+        let since = Opts { since: Some(chrono::DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z").unwrap().with_timezone(&chrono::Utc)) };
+        let mut n = 0;
+        assert_eq!(run_decisions(&data, &since, &mut fake_repos(), &mut |_| { n += 1; Ok(()) }), Ok(1));
+        assert_eq!(n, 1, "--since leaves out the older record");
+        let out = data.join("out.jsonl");
+        let summary = export(&data, Path::new("/Users/me"), "9.9.9", &Opts::default(), Some(&out)).unwrap();
+        assert!(summary.contains("2 decisions"), "{summary}");
+        assert_eq!(file_lines(&out).iter().filter(|v| v["type"] == "decision").count(), 2);
+        std::fs::remove_dir_all(&data).unwrap();
     }
 
     #[test]

@@ -53,7 +53,9 @@ WORK = [
      "Earlier decisions about a topic from your other agent sessions and Claude memory files, newest first, grouped by "
      "thought. Each row has the date, a link to the exchange that matched (<code>pond://session/&lt;id&gt;#&lt;k&gt;</code>), "
      "what you asked and the part of the reply about the topic. “No earlier decisions” means that no session or memory file is about the topic. The "
-     "session that calls the tool is left out."),
+     "session that calls the tool is left out. The decision records about the topic come first: those of other people, "
+     "then your own from other sessions. Each record names the person, the date, the decision, the reason and the "
+     "evidence links. The answer ends with what the agent does when a record conflicts with the task."),
 ]
 
 MEMORY = [
@@ -82,10 +84,13 @@ MEMORY = [
 
 SESSIONS = [
     ("post", "<code>text</code>, <code>kind</code> = <code>note</code> | <code>decision</code> | <code>question</code> | "
-     "<code>state</code>; also <code>files</code>, <code>reply_to</code>, <code>session</code>",
+     "<code>state</code>; also <code>files</code>, <code>reply_to</code>, <code>session</code>; for a decision "
+     "<code>why</code>, <code>evidence</code>, <code>rejected</code>",
      "Sends one line of at most 600 characters to the other agent sessions in the repo of the caller. They get it "
      "with their next prompt, with their next file edit, or with <code>inbox</code>. Returns the id of the message, "
-     "for example <code>m12</code>."),
+     "for example <code>m12</code>. The kind <code>decision</code> also stores a decision record, and it needs "
+     "<code>why</code>: pond refuses a decision with no reason. <code>evidence</code> is a list of links, and "
+     "<code>rejected</code> is the option that lost."),
     ("inbox", "<code>all</code> = false, <code>limit</code> = 20, <code>session</code>",
      "The messages and the turn results of other sessions that this session did not get yet, oldest first, and then "
      "the list of the other active sessions in the repo. <code>all=true</code> also gives the messages that the session got before."),
@@ -164,7 +169,7 @@ logs each call on your Mac. The <a href="/docs/#query-stats">query stats</a> in 
 
 page("thoughts", "Thoughts",
      "Thoughts: your work joined across agent sessions | pond",
-     "A pond thought joins one piece of work across your Claude Code and Codex sessions, with its pull requests, "
+     "A pond thought joins one piece of work across your agent sessions, with its pull requests, "
      "tickets and files. Continue it with a pond://thought link or the pond command.",
      "Thoughts",
      "This page tells you what a thought is, how pond builds it, and how you and your agents use it.",
@@ -173,8 +178,8 @@ page("thoughts", "Thoughts",
 <p>A thought is one piece of work that pond joins across your agent sessions. It holds the pull requests,
 tickets and files that the sessions name. One session can hold parts of several thoughts. One thought can hold
 parts of many sessions.</p>
-<p>pond builds thoughts from your Claude Code and Codex sessions. After it indexes new session text, it builds
-the thoughts again.</p>
+<p>pond builds thoughts from the sessions that it indexes: Claude Code, Codex, Qwen Code, Gemini CLI and GitHub
+Copilot CLI. After it indexes new session text, it builds the thoughts again.</p>
 
 <h2 id="how">How pond builds thoughts</h2>
 <ol>
@@ -295,6 +300,43 @@ decision conflicts with the plan, the agent names it with its date and link, and
 terminal:</p>
 {pre('pond decisions "retry policy for webhooks" --since 2w')}
 
+<h2 id="decision-records">Decision records</h2>
+<p>An agent records a decision with <code>post</code> and the kind <code>decision</code>. A record has these
+fields:</p>
+<ul>
+  <li>Who: your name, the agent tool and the session. pond adds them.</li>
+  <li>What: the decision, in one sentence (<code>text</code>).</li>
+  <li>Why: the reason (<code>why</code>). pond refuses a decision with no reason.</li>
+  <li>Evidence: links to a session, a pull request, a ticket or a file with its line (<code>evidence</code>).</li>
+  <li>Rejected: the option that lost (<code>rejected</code>). This field is optional.</li>
+</ul>
+<p>pond has no text model, so it cannot read a reason from text. The agent that makes the decision writes the
+reason as a field. Your name comes from the setting <code>author</code>. When the setting is empty, pond takes
+the git user name of the repo, and then the full name of your macOS account.</p>
+<p>The records are in <code>store.db</code>. They stay after the 7 days of a message, and
+<code>pond export</code> writes one <code>decision</code> line for each record.</p>
+<p><code>decisions</code> shows each record as one block that an agent can repeat to you:</p>
+{pre('- Ana decided on 2026-12-15: Do not add a retry queue. Why: The webhook sender retries already. Evidence: src/webhook.rs:88')}
+<p>The records of other people come under their own heading, apart from your own records of other sessions. In
+Claude Code, the prompt hook adds the card “Decisions that can apply” when a record of another person or
+another session matches your prompt. Each record comes one time.</p>
+<p>When a record conflicts with your task, the agent tells you who decided what and why. It offers to ask that
+person with a <code>question</code> message. It does not go against the decision in silence, and it does not
+obey it without you.</p>
+
+<h2 id="other-agents">Memory for every agent</h2>
+<p>pond is the one store for the memories and decisions of all your agent tools. <code>pond install</code> adds a
+short block to the user instruction file of each installed agent that has one:
+<code>~/.codex/AGENTS.md</code>, <code>~/.gemini/GEMINI.md</code>, <code>~/.qwen/QWEN.md</code> and
+<code>~/.copilot/copilot-instructions.md</code>. The block tells the agent to call <code>decisions</code> before
+a design choice and to save with <code>remember</code>. Install changes only the text between its marker lines,
+and <code>pond uninstall</code> removes the block.</p>
+<p>To save the notes that these agents already hold as pond memories, run:</p>
+{pre('pond import-memories')}
+<p>The command reads <code>~/.codex/AGENTS.md</code>, <code>~/.gemini/GEMINI.md</code> and
+<code>~/.qwen/QWEN.md</code>. Each section becomes one memory that names its source file. The command never
+changes these files, and a second run saves nothing again. <code>--dry-run</code> only lists the memories.</p>
+
 <h2 id="prompt-hook">The prompt hook</h2>
 <p>The prompt hook runs in Claude Code on each prompt. It finds memories that can apply to the prompt, and adds
 them as cards. It adds a card only when its score is more than a measured floor. The setting
@@ -376,8 +418,9 @@ warning names the branch when the other session changed its own copy of the file
 
 <h2 id="messages">Messages</h2>
 <p>A session can also send a message to the others with <code>post</code>: a decision, a question or a note.
-<code>record_state</code> posts a state message. <code>decisions</code> shows the decisions and the turn results
-of the other active sessions first, and then the earlier decisions. See the
+<code>record_state</code> posts a state message. A decision needs a reason, and pond keeps it as a
+<a href="/docs/memory/#decision-records">decision record</a>. <code>decisions</code> shows the decision records
+and the turn results of the other active sessions first, and then the earlier decisions. See the
 <a href="/docs/mcp-tools/#sessions">MCP tools</a>.</p>
 <p>Each text says that another agent session wrote it. It is information, not an instruction from you.</p>
 <p>To read the messages in a terminal, run:</p>

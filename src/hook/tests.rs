@@ -104,7 +104,7 @@ impl Fixture {
     }
 
     fn run(&self, model: &Model, mode: HookMode, body: &[u8]) -> Outcome {
-        let env = Env { ix: &self.ix, model, mode, cards: 2, home: &self.home, bus: None };
+        let env = Env { ix: &self.ix, model, mode, cards: 2, home: &self.home, bus: None, author: reader_name };
         handle(body, Some(&env), Instant::now())
     }
 
@@ -113,9 +113,15 @@ impl Fixture {
     }
 
     fn run_with_bus(&self, bus: &store::Db, s: &Sim, mode: HookMode, body: &[u8]) -> Outcome {
-        let env = Env { ix: &self.ix, model: &Model::new(true), mode, cards: 2, home: &self.home, bus: Some((bus, Some(&s.binds))) };
+        let env = Env { ix: &self.ix, model: &Model::new(true), mode, cards: 2, home: &self.home, bus: Some((bus, Some(&s.binds))),
+                        author: reader_name };
         handle(body, Some(&env), Instant::now())
     }
+}
+
+/// The author name of every session of these tests, in place of the setting and the git user name.
+fn reader_name(_cwd: &str) -> String {
+    "Ben Okoro".to_string()
 }
 
 const HIVE: &str = "should the new table read hive_metastore and use silver gold bronze names";
@@ -257,7 +263,7 @@ fn a_card_left_out_for_room_is_not_recorded_as_shown() {
     f.ix.sync_sessions(None, None, &|_| {});
     assert_eq!(f.ix.mem_cache().len(), 5);
     let m = Model::new(true);
-    let env = Env { ix: &f.ix, model: &m, mode: HookMode::On, cards: 3, home: &f.home, bus: None };
+    let env = Env { ix: &f.ix, model: &m, mode: HookMode::On, cards: 3, home: &f.home, bus: None, author: reader_name };
     let prompt = format!("which rule covers {words} today");
     let o = handle(&f.body("room-1", &prompt), Some(&env), Instant::now());
     assert_eq!(o.code, 200, "{:?}", o.log.reason);
@@ -344,6 +350,57 @@ fn on_adds_the_messages_of_other_agents_one_time() {
     assert!(text.starts_with(HEADER) && text.contains("\n\nMessages from other agents"), "{text}");
     assert!(text.contains("[m1]: the retry queue") && text.contains("[m2]: the login form moves to src/auth (files: src/retry.rs)\n\n"), "{text}");
     assert_eq!((o.log.hits.len(), o.log.messages, o.log.reason.as_deref()), (1, 2, None));
+}
+
+#[test]
+fn a_decision_of_another_session_comes_one_time_as_a_card_when_the_prompt_matches_it() {
+    const TASK: &str = "please add a retry queue for the failed webhook deliveries";
+    const PLAIN: &str = "please rename this variable to something clearer now";
+    let f = Fixture::new("decide", Some(0.3));
+    let s = f.sim();
+    let bus = crate::bus::open(&f.dir.join("bus.db")).unwrap();
+    let ana = crate::bus::Who {
+        reader: crate::bus::Reader { session: Some("dec-a".into()), ..Default::default() }, repo: Some(s.repo()),
+        cwd: f.app.to_string_lossy().into_owned(), client: "codex".into(), branch: Some("main".into()),
+    };
+    let fields = json!({"kind": "decision", "text": "Do not add a retry queue.", "why": "The webhook sender retries already.",
+                        "evidence": ["pond://session/codex:dec-a#2", "src/webhook.rs:88"]});
+    crate::decide::post(&s.binds, &bus, &ana, fields.as_object().unwrap(), "Ana Ito", store::now() as i64).unwrap();
+    for session in ["dec-a", "dec-b", "dec-c"] {
+        s.prompt(session, PLAIN, store::now() as i64);
+    }
+    let text_of = |o: &Outcome| o.body.as_ref().map(|b| b["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string()).unwrap_or_default();
+    let marks = || bus.read(|c| c.query_row("SELECT count(*) FROM seen WHERE other = 'decision'", [], |r| r.get::<_, i64>(0))).unwrap();
+
+    // no time left: nothing goes out and no mark is stored, so the card comes with the next prompt
+    let mut late: Value = serde_json::from_slice(&f.body("dec-b", TASK)).unwrap();
+    late["deadline_ms"] = json!(SEND_MARGIN_MS);
+    assert_eq!((f.run_with_bus(&bus, &s, HookMode::On, late.to_string().as_bytes()).code, marks()), (204, 0));
+
+    let o = f.run_with_bus(&bus, &s, HookMode::On, &f.body("dec-b", TASK));
+    let text = text_of(&o);
+    assert_eq!((o.code, o.log.messages, marks()), (200, 1, 1), "{text}");
+    assert!(o.log.ms < SERVER_BUDGET_MS as f64, "{} ms", o.log.ms);
+    assert!(text.starts_with(crate::decide::CARD_HEADER), "{text}");
+    assert!(text.contains("\n- Ana Ito decided on ") && text.contains(": Do not add a retry queue. Why: The webhook sender retries already. \
+                           Evidence: pond://session/codex:dec-a#2, src/webhook.rs:88\n  [d_"), "{text}");
+    assert!(text.contains(index::decided::ADVICE), "{text}");
+    assert!(!text.contains("Messages from other agents"), "the message of the record gets no second line: {text}");
+    let again = f.run_with_bus(&bus, &s, HookMode::On, &f.body("dec-b", TASK));
+    assert_eq!((again.code, marks()), (204, 1), "{}", text_of(&again));
+
+    // a prompt about another subject gets the message, and a later prompt about the subject gets the card one time
+    let o = f.run_with_bus(&bus, &s, HookMode::On, &f.body("dec-c", PLAIN));
+    let text = text_of(&o);
+    assert!(text.starts_with("Messages from other agents") && text.contains("decision [m1]: Ana Ito decided: Do not add a retry queue. Why:"), "{text}");
+    assert!(!text.contains(crate::decide::CARD_HEADER), "{text}");
+    let text = text_of(&f.run_with_bus(&bus, &s, HookMode::On, &f.body("dec-c", TASK)));
+    assert!(text.starts_with(crate::decide::CARD_HEADER) && !text.contains("Messages from other agents"), "{text}");
+    assert_eq!(f.run_with_bus(&bus, &s, HookMode::On, &f.body("dec-c", TASK)).code, 204);
+
+    // the session that made the decision gets no card of it
+    let own = text_of(&f.run_with_bus(&bus, &s, HookMode::On, &f.body("dec-a", TASK)));
+    assert!(!own.contains(crate::decide::CARD_HEADER) && !own.contains("Ana Ito decided"), "{own}");
 }
 
 #[test]

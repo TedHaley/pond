@@ -290,6 +290,8 @@ pub struct Env<'a> {
     pub home: &'a Path,
     /// The message bus, and the store with the session bindings. None: no card of messages.
     pub bus: Option<(&'a store::Db, Option<&'a store::Db>)>,
+    /// A function from a working folder to the author name of the sessions in it.
+    pub author: fn(&str) -> String,
 }
 
 /// The route's answer, and what it logs after answering.
@@ -434,7 +436,7 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
     let t_mail = Instant::now();
     log.laps.insert("before".into(), json!(ms(t0)));
     log.laps.insert("budget".into(), json!(budget.as_millis() as u64));
-    let mail = if read_mail { messages(env, &log) } else { None };
+    let mail = if read_mail { messages(env, &log, v["prompt"].as_str().unwrap_or("")) } else { None };
     if read_mail {
         log.laps.insert("messages".into(), json!(ms(t_mail)));
     }
@@ -463,13 +465,16 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
     Outcome { code: 200, body: Some(answer(&text)), log }
 }
 
-/// What the message bus adds for the session of this prompt: the card of messages, and the other active sessions
-/// when that list is new. None: no bus, no session, or nothing to add.
-fn messages(env: &Env, log: &Log) -> Option<crate::bus::presence::Delivery> {
+/// What the message bus adds for the session of this prompt: the decision records of another person or session
+/// that match the prompt, the card of messages, and the other active sessions when that list is new. None: no
+/// bus, no session, or nothing to add.
+fn messages(env: &Env, log: &Log, prompt: &str) -> Option<crate::bus::presence::Delivery> {
     let (db, binds) = env.bus?;
     let reader = crate::bus::Reader::of_session(binds, log.session.as_deref()?);
     let repo = crate::bus::repo_of(&log.cwd, env.home)?;
-    crate::bus::presence::for_prompt(db, binds, &reader, &crate::bus::presence::Here { repo: &repo, cwd: &log.cwd }, store::now() as i64)
+    let here = crate::bus::presence::Here { repo: &repo, cwd: &log.cwd };
+    let decisions = binds.and_then(|store| crate::decide::card_for(db, store, &reader, &here, prompt, env.home, env.author));
+    crate::bus::presence::for_prompt_with(db, binds, &reader, &here, decisions, store::now() as i64)
 }
 
 /// The memory cards of the answer. None: nothing to show, and `log.reason` says why.
@@ -613,7 +618,7 @@ pub fn serve(body: &[u8], engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) 
             // the setting is read from disk on each prompt, so a change is first seen here
             model.apply_hook_mode(mode);
             let env = Env { ix: &e.ix, model: &model, mode, cards: cards_setting(), home: &home,
-                            bus: crate::bus::db().map(|db| (db, crate::memstore::db())) };
+                            bus: crate::bus::db().map(|db| (db, crate::memstore::db())), author: crate::decide::author };
             handle(body, Some(&env), t0)
         }
         None => handle_opening(body, mode, t0),

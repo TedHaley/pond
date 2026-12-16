@@ -15,7 +15,7 @@ use store::Db;
 use store::rusqlite::{self, Connection, OptionalExtension, params, params_from_iter};
 
 use super::transcript::{self, Activity, TurnResult};
-use super::{CARD_AGE_SECS, CARD_FILE_CHARS, CARD_FILES, CARD_MESSAGES, CARD_TEXT, Card, Reader, card, cut, marks, when};
+use super::{CARD_AGE_SECS, CARD_FILE_CHARS, CARD_FILES, CARD_MESSAGES, CARD_TEXT, Card, Reader, cut, marks, when};
 
 /// A session is active this long after its last hook event.
 pub const ACTIVE_SECS: i64 = 30 * 60;
@@ -300,10 +300,32 @@ fn warning(db: &Db, found: &[Peer], r: &Reader, p: &Place, now: i64) -> Option<(
     Some((text, hits.into_iter().map(|h| h.0.session.clone()).collect()))
 }
 
+/// The mark of a reader for a decision record: `other` is this word, and `file` is the id of the record.
+const DECISION: &str = "decision";
+
+/// The card of decision records for a hook answer (see `decide::card`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Extra {
+    pub text: String,
+    /// The ids of the records that the text shows.
+    pub decisions: Vec<String>,
+    /// The messages of the bus that told the live sessions about these records.
+    pub bus_ids: Vec<i64>,
+}
+
+/// The decision records that the reader got in a card. A mark is gone after 7 days, as all marks are, so a
+/// session that lives longer can get a record a second time.
+pub fn decisions_seen(db: &Db, r: &Reader) -> std::collections::HashSet<String> {
+    let keys = r.keys();
+    db.read(|c| c.prepare(&format!("SELECT file FROM seen WHERE other = ? AND reader IN ({})", marks(keys.len())))?
+        .query_map(params_from_iter(std::iter::once(DECISION.to_string()).chain(keys.iter().cloned())), |row| row.get(0))?.collect())
+        .unwrap_or_default()
+}
+
 /// What a hook answer adds for the agent, and what pond stores when the answer goes out.
 pub struct Delivery {
     pub text: String,
-    /// The messages and the turn results that the text shows.
+    /// The number of messages, turn results and decision records that the text shows.
     pub messages: usize,
     reader: Reader,
     repo: String,
@@ -311,6 +333,7 @@ pub struct Delivery {
     results: Vec<(String, i64)>,
     roster: Option<i64>,
     warn: Option<(String, Vec<String>)>,
+    decisions: Vec<String>,
 }
 
 impl Delivery {
@@ -334,38 +357,65 @@ impl Delivery {
                     new += set_mark(t, &key, other, file, now, &format!("<= {}", now - WARN_SECS), now)?;
                 }
             }
+            for id in &self.decisions {
+                new += set_mark(t, &key, DECISION, id, 1, "< excluded.mark", now)?;
+            }
             Ok(new)
         }).is_ok_and(|new| new > 0)
     }
 }
 
+/// The hook that asks for a delivery. Only a prompt carries the card of decision records. Only an edit carries
+/// a place, and its flag is false for a subagent.
+enum On<'a> {
+    Prompt(Option<Extra>),
+    Edit(Option<&'a Place>, bool),
+}
+
 /// The answer of a hook for a reader: the warning about `p`, the card of messages, the new turn results, and the
 /// roster when it is new for the session. `main` false is a subagent: it gets the warning only, because a message
 /// that only a subagent read would be lost for its session.
-fn delivery(db: &Db, binds: Option<&Db>, r: &Reader, here: &Here, p: Option<&Place>, main: bool, now: i64) -> Option<Delivery> {
+///
+/// `extra` comes after the warning and before the messages. A message that told the live sessions about one of
+/// its records gets no line of its own: the record says the same with the author and the evidence.
+fn delivery(db: &Db, binds: Option<&Db>, r: &Reader, here: &Here, on: On, now: i64) -> Option<Delivery> {
+    let (p, main, extra) = match on {
+        On::Prompt(extra) => (None, true, extra),
+        On::Edit(p, main) => (p, main, None),
+    };
     let found = binds.map(|b| peers(b, here, r.session.as_deref(), now)).unwrap_or_default();
     let warn = p.and_then(|p| warning(db, &found, r, p, now).map(|(text, others)| (text, p.file.clone(), others)));
-    let mail: Option<Card> = if main { card(db, r, here.repo, now) } else { None };
+    let skip = extra.as_ref().map(|e| e.bus_ids.as_slice()).unwrap_or_default();
+    let mail: Option<Card> = if main { super::card_without(db, r, here.repo, skip, now) } else { None };
     let turns = if main { results_card(db, &found, r, here.repo, now) } else { None };
     let roster = if main { roster_news(db, &found, r, here.repo, now) } else { None };
     let mut parts: Vec<&str> = Vec::new();
     parts.extend(warn.as_ref().map(|w| w.0.as_str()));
-    parts.extend(mail.as_ref().map(|c| c.text.as_str()));
+    parts.extend(extra.as_ref().map(|e| e.text.as_str()));
+    parts.extend(mail.as_ref().map(|c| c.text.as_str()).filter(|t| !t.is_empty()));
     parts.extend(turns.as_ref().map(|t| t.0.as_str()));
     parts.extend(roster.as_ref().map(|r| r.0.as_str()));
     if parts.is_empty() {
         return None;
     }
+    let decisions = extra.as_ref().map(|e| e.decisions.clone()).unwrap_or_default();
     Some(Delivery {
-        text: parts.join("\n\n"), messages: mail.as_ref().map_or(0, |c| c.shown) + turns.as_ref().map_or(0, |t| t.1.len().min(CARD_MESSAGES)),
+        text: parts.join("\n\n"),
+        messages: mail.as_ref().map_or(0, |c| c.shown) + turns.as_ref().map_or(0, |t| t.1.len().min(CARD_MESSAGES)) + decisions.len(),
         reader: r.clone(), repo: here.repo.to_string(), ids: mail.map(|c| c.ids).unwrap_or_default(),
-        results: turns.map(|t| t.1).unwrap_or_default(), roster: roster.map(|r| r.1), warn: warn.map(|w| (w.1, w.2)),
+        results: turns.map(|t| t.1).unwrap_or_default(), roster: roster.map(|r| r.1), warn: warn.map(|w| (w.1, w.2)), decisions,
     })
 }
 
 /// The answer of the prompt hook.
+#[cfg(test)]
 pub fn for_prompt(db: &Db, binds: Option<&Db>, r: &Reader, here: &Here, now: i64) -> Option<Delivery> {
-    delivery(db, binds, r, here, None, true, now)
+    delivery(db, binds, r, here, On::Prompt(None), now)
+}
+
+/// The answer of the prompt hook with the card of the decision records that match the prompt.
+pub fn for_prompt_with(db: &Db, binds: Option<&Db>, r: &Reader, here: &Here, extra: Option<Extra>, now: i64) -> Option<Delivery> {
+    delivery(db, binds, r, here, On::Prompt(extra), now)
 }
 
 /// The answer of the hook before a file edit: the warning, then the same parts as the prompt hook, so that a long
@@ -377,5 +427,5 @@ pub fn for_edit(db: &Db, binds: Option<&Db>, r: &Reader, here: &Here, p: Option<
         }
         started.push((session.clone(), p.clone(), now));
     }
-    delivery(db, binds, r, here, p, main, now)
+    delivery(db, binds, r, here, On::Edit(p, main), now)
 }

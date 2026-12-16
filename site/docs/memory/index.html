@@ -94,6 +94,43 @@ decision conflicts with the plan, the agent names it with its date and link, and
 terminal:</p>
 <pre><code>pond decisions &quot;retry policy for webhooks&quot; --since 2w</code></pre>
 
+<h2 id="decision-records">Decision records</h2>
+<p>An agent records a decision with <code>post</code> and the kind <code>decision</code>. A record has these
+fields:</p>
+<ul>
+  <li>Who: your name, the agent tool and the session. pond adds them.</li>
+  <li>What: the decision, in one sentence (<code>text</code>).</li>
+  <li>Why: the reason (<code>why</code>). pond refuses a decision with no reason.</li>
+  <li>Evidence: links to a session, a pull request, a ticket or a file with its line (<code>evidence</code>).</li>
+  <li>Rejected: the option that lost (<code>rejected</code>). This field is optional.</li>
+</ul>
+<p>pond has no text model, so it cannot read a reason from text. The agent that makes the decision writes the
+reason as a field. Your name comes from the setting <code>author</code>. When the setting is empty, pond takes
+the git user name of the repo, and then the full name of your macOS account.</p>
+<p>The records are in <code>store.db</code>. They stay after the 7 days of a message, and
+<code>pond export</code> writes one <code>decision</code> line for each record.</p>
+<p><code>decisions</code> shows each record as one block that an agent can repeat to you:</p>
+<pre><code>- Ana decided on 2026-12-15: Do not add a retry queue. Why: The webhook sender retries already. Evidence: src/webhook.rs:88</code></pre>
+<p>The records of other people come under their own heading, apart from your own records of other sessions. In
+Claude Code, the prompt hook adds the card “Decisions that can apply” when a record of another person or
+another session matches your prompt. Each record comes one time.</p>
+<p>When a record conflicts with your task, the agent tells you who decided what and why. It offers to ask that
+person with a <code>question</code> message. It does not go against the decision in silence, and it does not
+obey it without you.</p>
+
+<h2 id="other-agents">Memory for every agent</h2>
+<p>pond is the one store for the memories and decisions of all your agent tools. <code>pond install</code> adds a
+short block to the user instruction file of each installed agent that has one:
+<code>~/.codex/AGENTS.md</code>, <code>~/.gemini/GEMINI.md</code>, <code>~/.qwen/QWEN.md</code> and
+<code>~/.copilot/copilot-instructions.md</code>. The block tells the agent to call <code>decisions</code> before
+a design choice and to save with <code>remember</code>. Install changes only the text between its marker lines,
+and <code>pond uninstall</code> removes the block.</p>
+<p>To save the notes that these agents already hold as pond memories, run:</p>
+<pre><code>pond import-memories</code></pre>
+<p>The command reads <code>~/.codex/AGENTS.md</code>, <code>~/.gemini/GEMINI.md</code> and
+<code>~/.qwen/QWEN.md</code>. Each section becomes one memory that names its source file. The command never
+changes these files, and a second run saves nothing again. <code>--dry-run</code> only lists the memories.</p>
+
 <h2 id="prompt-hook">The prompt hook</h2>
 <p>The prompt hook runs in Claude Code on each prompt. It finds memories that can apply to the prompt, and adds
 them as cards. It adds a card only when its score is more than a measured floor. The setting

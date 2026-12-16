@@ -37,9 +37,23 @@ pond needs a Mac with Apple silicon and macOS 14 or later.
 curl -fsSL https://pond.wiki/install.sh | sh
 ```
 
-`pond install` adds the `pond` command link, a LaunchAgent, the MCP server for Claude Code and Codex, the skills, the memory block in
+`pond install` adds the `pond` command link, a LaunchAgent, the MCP server for each agent that it finds, the skills, the memory block in
 `~/.claude/CLAUDE.md` and the prompt hook in shadow mode. `pond uninstall --purge` removes all of them and the
 index.
+
+pond is the one store for the memories and decisions of all your agent tools. Install also adds a short block to
+`~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.qwen/QWEN.md` and `~/.copilot/copilot-instructions.md`, for each
+of these agents that is installed. `pond import-memories` saves the notes that these files hold as pond memories.
+
+An agent records a decision with `post` (kind `decision`): the decision, the reason (`why`, required) and the
+evidence links. pond adds your name, the agent tool and the session. `decisions` shows each record as
+"Ana decided on 2026-12-15: Do not add a retry queue. Why: … Evidence: …". When a record of another person
+conflicts with your task, the agent tells you who decided what and why, and offers to ask that person.
+
+Install adds the MCP server to these agents: Claude Code, Codex, Cursor, Gemini CLI, Qwen Code, Grok Build, GitHub
+Copilot CLI, VS Code, Hermes Agent and Muse Code. It skips an agent that is not installed. pond indexes the
+sessions of Claude Code, Codex, Qwen Code, Gemini CLI and GitHub Copilot CLI. The memory block and the hooks are
+for Claude Code only. Another MCP client can run `pond mcp`.
 
 pond was named pensieve before. If the old install is on your Mac, `pond install` stops the old daemon and
 moves `~/.pensieve` to `~/.pond`. It does not copy or delete data. It replaces the old MCP server, skills, memory

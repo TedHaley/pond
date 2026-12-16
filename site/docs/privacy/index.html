@@ -54,7 +54,7 @@
 <div class="tbl"><table><thead><tr><th>Path</th><th>What it holds</th></tr></thead><tbody><tr><td><code>~/.pond</code></td><td>The index, the settings (<code>settings.json</code>), the program, the log of MCP calls, the versions of your memory files, the memory trash, your artifacts (<code>artifacts</code>), and the backups of the files that install changed. <code>pond uninstall --purge</code> removes it.</td></tr><tr><td><code>~/.cache/huggingface/hub</code></td><td>The model files.</td></tr><tr><td><code>~/.claude/projects/*/memory</code></td><td>The memory files that <code>remember</code> writes (see <a href="/docs/memory/">Memory</a>).</td></tr></tbody></table></div>
 <p>pond logs each MCP call: the tool, its arguments, the time and the size of the answer. The query stats come
 from this log. For the prompt hook, the log keeps the length of the prompt, not its text.</p>
-<p>Install also changes the files of Claude Code and Codex. See
+<p>Install also changes the config files of the agents that it sets up. See
 <a href="/docs/install/#what-install-does">What install changes</a>.</p>
 
 <h2 id="network">When pond uses the network</h2>

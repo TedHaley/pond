@@ -10,15 +10,15 @@ STDIO_JSON = '''{
 }'''
 
 page("agents", "Agents",
-     "pond for Claude Code, Codex and other MCP clients",
-     "What pond install adds to Claude Code and Codex: the MCP server, the skills, the memory block and the "
-     "prompt hook. How to connect other MCP clients over stdio or HTTP, and how scopes work.",
+     "pond for Claude Code, Codex, Cursor, Gemini CLI and other MCP clients",
+     "What pond install adds to Claude Code, Codex, Cursor, Gemini CLI, Qwen Code, Grok Build, GitHub Copilot, "
+     "Hermes Agent and Muse Code. How to connect other MCP clients over stdio or HTTP, and how scopes work.",
      "Agents",
-     "This page tells you what install adds to Claude Code and Codex, and how to connect other MCP clients.",
+     "This page tells you what install adds to each agent, which sessions pond indexes, and how to connect other MCP clients.",
      f"""
-<p><code>pond install</code> sets up Claude Code and Codex. It skips an agent that is not installed. Restart
-each open session after install, because an agent loads its MCP servers when it starts. You can connect other MCP
-clients manually.</p>
+<p><code>pond install</code> sets up Claude Code, Codex and the agents in <a href="#more-agents">More agents</a>.
+It skips an agent that is not installed. Restart each open session after install, because an agent loads its MCP
+servers when it starts. You can connect other MCP clients manually.</p>
 
 <h2 id="claude-code">Claude Code</h2>
 {table(["Part", "Where", "What it does"], [
@@ -46,6 +46,37 @@ args = ["mcp"]
 <p>Codex has no memory block and no prompt hook. pond indexes your Codex sessions from <code>~/.codex</code>,
 so <code>search</code>, <code>thoughts</code> and <code>decisions</code> also find earlier Codex work.</p>
 
+<h2 id="more-agents">More agents</h2>
+<p>For each agent in this table, install adds the MCP server to the config file of the agent in your home folder.
+<code>pond uninstall</code> removes it, and <code>pond status</code> shows it.</p>
+{table(["Agent", "Installed when this folder exists", "MCP server", "Sessions"], [
+    ["Cursor", "<code>~/.cursor</code>", "<code>mcpServers</code> in <code>~/.cursor/mcp.json</code>", "Not indexed"],
+    ["Gemini CLI", "<code>~/.gemini</code>", "<code>mcpServers</code> in <code>~/.gemini/settings.json</code>", "Indexed from <code>~/.gemini/tmp</code>"],
+    ["Qwen Code", "<code>~/.qwen</code>", "<code>mcpServers</code> in <code>~/.qwen/settings.json</code>", "Indexed from <code>~/.qwen/projects</code>"],
+    ["Grok Build", "<code>~/.grok</code>", "<code>[mcp_servers.pond]</code> in <code>~/.grok/config.toml</code>, between marker lines as for Codex", "Not indexed"],
+    ["GitHub Copilot CLI", "<code>~/.copilot</code>", "<code>mcpServers</code> in <code>~/.copilot/mcp-config.json</code>, and a link to each skill in <code>~/.copilot/skills</code>", "Indexed from <code>~/.copilot/session-state</code>"],
+    ["VS Code, for GitHub Copilot", "<code>~/Library/Application Support/Code/User</code>", "<code>servers</code> in <code>mcp.json</code> in that folder", "Not indexed"],
+    ["Hermes Agent", "<code>~/.hermes</code>", "<code>mcp_servers</code> in <code>~/.hermes/config.yaml</code>", "Not indexed"],
+    ["Muse Code", "<code>~/.config/muse</code>", "<code>mcp_servers</code> in <code>~/.config/muse/settings.json</code>, with the mode <code>optional</code>", "Not indexed"],
+])}
+<ul>
+  <li>Before install changes one of these files, it keeps a copy in a folder for that agent in <code>~/.pond/backup</code>.</li>
+  <li>Install changes only its own entry. The other servers, the other settings and the layout of the file stay the same.</li>
+  <li>Install does not change a JSON file that has comments, or a layout that it cannot write back unchanged. It prints the entry to add by hand.</li>
+  <li>Install does not change a server named <code>pond</code> that it did not add.</li>
+  <li>These agents read skills from <code>~/.agents/skills</code>, where install puts the four skills: Cursor, Gemini CLI, Qwen Code, Grok Build and Muse Code.</li>
+  <li>These agents get no memory block and no hooks. The prompt hook and the edit hook are for Claude Code only.</li>
+  <li>pond does not index the sessions of Cursor, VS Code and Hermes Agent, because these agents keep them in a database and not in transcript files.</li>
+  <li>pond does not index the sessions of Grok Build and Muse Code, because the format of their transcript lines is not documented.</li>
+  <li>Install does not read <code>COPILOT_HOME</code>, <code>GROK_HOME</code>, <code>HERMES_HOME</code> or <code>XDG_CONFIG_HOME</code>. If you moved the config folder of an agent, add the server manually.</li>
+</ul>
+<div class="note"><p>The entries for Cursor, Gemini CLI, Qwen Code and VS Code were compared with config files that
+these agents wrote. The entries for Grok Build, GitHub Copilot CLI, Hermes Agent and Muse Code, and the reader of
+Copilot CLI sessions, follow the documentation of each agent. They are not yet tested with the agent
+itself.</p></div>
+<p>The Perplexity Mac app has no local MCP servers, and Cohere has no agent that runs on a Mac. Install adds
+nothing for them.</p>
+
 <h2 id="instructions">How agents know when to use pond</h2>
 <ul>
   <li>The MCP server sends short instructions when an agent connects. They tell the agent to search before grep, to call <code>recall</code> for a <code>pond://</code> link, and to call <code>decisions</code> before it recommends a design.</li>
@@ -54,7 +85,7 @@ so <code>search</code>, <code>thoughts</code> and <code>decisions</code> also fi
 </ul>
 
 <h2 id="other-clients">Other MCP clients</h2>
-<p>Install does not set up other MCP clients. To connect one, add a stdio server that runs
+<p>Install does not set up an MCP client that is not on this page. To connect one, add a stdio server that runs
 <code>pond mcp</code>. Use the full path of the program, because a client can have a different
 <code>PATH</code> than your terminal. Replace <code>/Users/you</code> with your home folder.</p>
 {pre(STDIO_JSON)}

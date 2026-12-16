@@ -1,7 +1,8 @@
 //! The durable record of Claude Code's memory files, in store.db: every version of each file's text, who wrote it,
 //! where it was used, which session a connection belongs to, and the work state agents report. index.db can be
 //! rebuilt from the files; these tables cannot, so they live beside the usage log and survive an index rebuild and
-//! the deletion of transcripts.
+//! the deletion of transcripts. The decision records (`index::decided`) have their table in the same file, for
+//! the same reason.
 //!
 //! The files stay the truth (spec I1). `observe` compares a file on disk with the last version stored and records
 //! the difference: a new file, an edit, a delete, or a rename (an id that went away while a file with the same bytes
@@ -84,6 +85,7 @@ pub fn open(path: &Path) -> rusqlite::Result<Db> {
     {
         let c = db.write();
         c.execute_batch(SCHEMA)?;
+        c.execute_batch(index::decided::SCHEMA)?;
         // `index_line` came after the first stores were made
         let has: bool = c.prepare("SELECT 1 FROM pragma_table_info('memory_versions') WHERE name = 'index_line'")?.exists([])?;
         if !has {
