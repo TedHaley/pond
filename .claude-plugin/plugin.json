@@ -15,7 +15,7 @@
     "code-search",
     "knowledge"
   ],
-  "skills": "./static/integrations/skills/",
+  "skills": "./skills/",
   "mcpServers": {
     "pond": {
       "command": "${HOME}/.local/bin/pond",

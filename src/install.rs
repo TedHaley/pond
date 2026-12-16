@@ -10,10 +10,10 @@ use serde_json::{Value, json};
 const LABEL: &str = "wiki.pond";
 const SERVER: &str = "pond";
 const SKILLS: [(&str, &str); 4] = [
-    ("pond-messages", include_str!("../static/integrations/skills/pond-messages/SKILL.md")),
-    ("pond-search", include_str!("../static/integrations/skills/pond-search/SKILL.md")),
-    ("pond-thoughts", include_str!("../static/integrations/skills/pond-thoughts/SKILL.md")),
-    ("pond-memory", include_str!("../static/integrations/skills/pond-memory/SKILL.md")),
+    ("pond-messages", include_str!("../skills/pond-messages/SKILL.md")),
+    ("pond-search", include_str!("../skills/pond-search/SKILL.md")),
+    ("pond-thoughts", include_str!("../skills/pond-thoughts/SKILL.md")),
+    ("pond-memory", include_str!("../skills/pond-memory/SKILL.md")),
 ];
 pub(crate) const MD_START: &str = "<!-- pond:memory:start -->";
 pub(crate) const MD_END: &str = "<!-- pond:memory:end -->";
@@ -1351,6 +1351,23 @@ pub fn status(port: u16) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The repo root is an Agent Plugin (agent-plugins.org, version 1.0.0): `plugin.json`, `mcp.json` and `skills/`.
+    #[test]
+    fn the_agent_plugin_files_have_this_version_and_start_the_mcp_server() {
+        let plugin: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
+        assert_eq!(plugin["$schema"], "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
+        assert_eq!(plugin["name"], SERVER);
+        assert_eq!(plugin["version"], env!("CARGO_PKG_VERSION"));
+        let allowed = ["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"];
+        assert!(plugin.as_object().unwrap().keys().all(|k| allowed.contains(&k.as_str())), "the schema refuses other fields");
+        let mcp: Value = serde_json::from_str(include_str!("../mcp.json")).unwrap();
+        assert_eq!(mcp["$schema"], "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json");
+        assert_eq!(mcp["mcpServers"], json!({SERVER: {"type": "stdio", "command": "pond", "args": ["mcp"]}}));
+        let claude: Value = serde_json::from_str(include_str!("../.claude-plugin/plugin.json")).unwrap();
+        assert_eq!(claude["skills"], "./skills/");
+        assert_eq!(claude["version"], env!("CARGO_PKG_VERSION"));
+    }
 
     #[test]
     fn plist_runs_serve_at_standard_priority() {
