@@ -145,6 +145,16 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
             }
             None => (200, Some(json!({"opening": true}))),
         },
+        // The user's answer for a folder that pond offers: {"path": …, "decline": bool}.
+        ("POST", "/index") => {
+            let Some(e) = engine else { return (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))) };
+            let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+            let path = body["path"].as_str().unwrap_or("");
+            match crate::suggest::answer(e, path, body["decline"].as_bool().unwrap_or(false), None) {
+                Ok(v) => (200, Some(v)),
+                Err(m) => (400, Some(json!({"detail": m}))),
+            }
+        }
         ("POST", "/memory/restore") => {
             let Some(e) = engine else { return (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))) };
             let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);

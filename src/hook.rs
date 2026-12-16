@@ -432,10 +432,16 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
         Some(_) => skip_reason(&v),
     };
     log.mode = env.map(|e| e.mode);
+    let answer = |text: &str| json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}});
     let (Some(env), None) = (env, early) else {
         log.reason = early.map(String::from);
         log.ms = t0.elapsed().as_secs_f64() * 1000.0;
-        return Outcome { code: 204, body: None, log };
+        // The index offer does not depend on the memory cards: it also goes out when they are off.
+        let offer = env.filter(|_| early == Some("off")).and_then(|_| crate::suggest::offer(&log.cwd));
+        return match offer {
+            Some(o) => Outcome { code: 200, body: Some(answer(&o)), log },
+            None => Outcome { code: 204, body: None, log },
+        };
     };
     let read_mail = env.bus.is_some();
     let t_mail = Instant::now();
@@ -452,7 +458,6 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
     } else {
         memory_cards(&v, env, budget, t0, &mut log)
     };
-    let answer = |text: &str| json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}});
     let with_cards = |mail: &str| cards.as_ref().map_or_else(|| mail.to_string(), |c| format!("{c}\n\n{mail}"));
     // The receipts are stored only when the answer still goes out within the budget and Claude Code takes its
     // size. Else the messages come with the next prompt.
@@ -465,7 +470,13 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
             with_cards(&d.text)
         }
         (Some(c), None) => c.clone(),
-        (None, None) => return Outcome { code: 204, body: None, log },
+        (None, None) => String::new(),
+    };
+    let text = match crate::suggest::offer(&log.cwd) {
+        Some(o) if text.is_empty() => o,
+        Some(o) => format!("{text}\n\n{o}"),
+        None if text.is_empty() => return Outcome { code: 204, body: None, log },
+        None => text,
     };
     Outcome { code: 200, body: Some(answer(&text)), log }
 }

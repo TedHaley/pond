@@ -119,7 +119,8 @@
   "projects_stale_days": 21,
   "memory_hook": "off",
   "memory_hook_cards": 2,
-  "author": ""
+  "author": "",
+  "index_declined": []
  },
  "descriptions": {
   "folders": "Folders whose documents are indexed for search (text, Markdown, code, PDF, Word).",
@@ -163,6 +164,7 @@
   "projects_stale_days": "In Projects, a project with no activity for this many days goes under Show older.",
   "memory_hook": "The Claude Code prompt hook that shows memory files that may apply: off, shadow (logs what it would show and shows nothing) or on. Install sets shadow until the floor for the model is measured.",
   "memory_hook_cards": "The most memory cards the prompt hook shows for one prompt (1 to 3).",
-  "author": "Your name on the decisions that your agent sessions record. Empty: the git user name of the repo, else the full name of your macOS account."
+  "author": "Your name on the decisions that your agent sessions record. Empty: the git user name of the repo, else the full name of your macOS account.",
+  "index_declined": "Folders that you told pond not to index. pond does not offer them again."
  }
 }

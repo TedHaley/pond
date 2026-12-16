@@ -14,7 +14,7 @@ It has four parts:
 
 - **A background indexer.** It indexes your code, documents and agent sessions on your Mac. It runs at background
   priority and starts work only on file events.
-- **An MCP server** for your agents: search (`search`, `read`, `similar`, `repo`), work across sessions (`thoughts`,
+- **An MCP server** for your agents: search (`search`, `read`, `similar`, `repo`, `index_folder`), work across sessions (`thoughts`,
   `recall`, `name_thought`, `decisions`), memory (`remember`, `forget`, `memory`, `record_state`), parallel sessions (`post`, `inbox`) and artifacts
   (`publish_artifact`, `artifacts`, `read_artifact`, `delete_artifact`).
 - **Four skills.** `pond-search` tells agents when a search is better than grep. `pond-thoughts` tells them
@@ -116,6 +116,11 @@ pond search "retry logic for webhooks" --kind code
 ```
 
 Agents use the same search through MCP.
+
+pond offers to index a folder that it does not index when you work there often: 3 or more agent sessions on 2 or
+more days in the last 14 days. The agent asks you once, then calls `index_folder` with your answer. The menu bar
+item shows the same offers. If you decline, pond adds the folder to the setting `index_declined` and does not ask
+again.
 
 ## Export
 
