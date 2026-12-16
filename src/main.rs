@@ -19,6 +19,7 @@ mod memstore;
 mod memtool;
 mod open;
 mod origin;
+mod suggest;
 mod remember;
 mod server;
 mod settings;

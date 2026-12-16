@@ -118,7 +118,12 @@ pub fn handle(event: &str, body: &[u8], env: &Env, t0: Instant, now: i64) -> Opt
     if !pids.is_empty() {
         crate::agentpid::agents().saw(&session, &pids, now as f64);
     }
-    let repo = crate::bus::repo_of(cwd, env.home)?;
+    let offer = text("file").and_then(crate::suggest::offer);
+    let edit_answer = |text: &str| json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}});
+    // A folder that pond offers is not indexed, so it is often in no repo: the offer goes out alone.
+    let Some(repo) = crate::bus::repo_of(cwd, env.home) else {
+        return offer.map(|o| edit_answer(&o)).filter(|a| t0.elapsed() <= budget_of(&v) && a.to_string().len() < OUT_MAX);
+    };
     if let Some(binds) = env.binds {
         let _ = crate::memstore::bind_at(binds, &session, Some(cwd), text("transcript_path"), None, now);
         crate::origin::save(binds, &session, "hook", "", cwd, &v["origin"], now);
@@ -126,11 +131,16 @@ pub fn handle(event: &str, body: &[u8], env: &Env, t0: Instant, now: i64) -> Opt
     let reader = crate::bus::Reader::of_session(env.binds, &session);
     let main = v.get("agent_id").is_none_or(Value::is_null);
     let place = text("file").and_then(|f| presence::place(f, cwd));
-    let d = presence::for_edit(env.bus, env.binds, &reader, &Here { repo: &repo, cwd }, place.as_ref(), main, now)?;
-    let answer = json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": d.text}});
+    let d = presence::for_edit(env.bus, env.binds, &reader, &Here { repo: &repo, cwd }, place.as_ref(), main, now);
+    let text: Vec<String> = [d.as_ref().map(|d| d.text.clone()), offer].into_iter().flatten().collect();
+    if text.is_empty() {
+        return None;
+    }
+    let answer = edit_answer(&text.join("\n\n"));
     // As in the prompt route: nothing is stored for an answer that the client does not wait for or that Claude
     // Code does not take.
-    (t0.elapsed() <= budget_of(&v) && answer.to_string().len() < OUT_MAX && d.commit(env.bus, now)).then_some(answer)
+    let fits = t0.elapsed() <= budget_of(&v) && answer.to_string().len() < OUT_MAX;
+    (fits && d.as_ref().is_none_or(|d| d.commit(env.bus, now))).then_some(answer)
 }
 
 /// `POST /hook/<event>` in the daemon.

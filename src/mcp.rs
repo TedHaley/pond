@@ -247,6 +247,10 @@ fn call(name: &str, a: &Map<String, Value>, conn: &Conn, e: &Arc<Engine>) -> Res
             };
             ix.mcp_repo(&root, part, n(a, "inactive_days", 180), None)
         }
+        "index_folder" => {
+            let decline = a.get("decline").and_then(Value::as_bool).unwrap_or(false);
+            crate::suggest::answer(e, &s(a, "path"), decline, cwd).map(|v| Value::String(v.to_string()))
+        }
         _ => Err(format!("unknown tool {name}")),
     }
 }

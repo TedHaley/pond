@@ -34,6 +34,8 @@ const THOUGHT_CAP: Duration = Duration::from_secs(300);
 const THOUGHT_BATCH_SECONDS: f64 = 30.0;
 /// The memory cache reads the use counts again this often (spec 7.4); a memory change rebuilds it at once.
 const MEMORY_USE_REFRESH: Duration = Duration::from_secs(600);
+/// How often pond looks again for folders to offer for indexing (see `suggest`).
+const SUGGEST_REFRESH: Duration = Duration::from_secs(600);
 
 /// EmbeddingGemma 2 behind the index's `Embed`. The model loads at its first use, and its text part downloads when
 /// it is missing. Document vectors go through the embedding cache.
@@ -379,6 +381,8 @@ impl Engine {
             "in_use": {"files": self.ix.files_in_use_count().0, "folders": self.ix.files_in_use_count().1},
             "busy": *self.busy.lock().unwrap_or_else(|e| e.into_inner()),
             "cloud": crate::cloud::status(&store::home()),
+            "suggest": crate::suggest::list().into_iter()
+                .map(|c| json!({"path": crate::suggest::tilde(&c.path), "sessions": c.sessions, "days": c.days})).collect::<Vec<_>>(),
         });
         if let Some((_, Value::Object(counts))) = &*self.counts.lock().unwrap_or_else(|e| e.into_inner()) {
             out.as_object_mut().expect("object").extend(counts.clone());
@@ -473,6 +477,11 @@ impl Engine {
         let ix = self.ix.clone();
         spawn("usage-backfill", move || {
             ix.backfill_usage(&log);
+        });
+        let ix = self.ix.clone();
+        spawn("suggest", move || loop {
+            crate::suggest::refresh(&ix);
+            std::thread::sleep(SUGGEST_REFRESH);
         });
         let loops: [(&str, fn(&Arc<Engine>)); 5] = [("sessions", Engine::session_loop), ("files", Engine::file_loop),
                                                       ("repos", Engine::repo_loop), ("folders", Engine::folder_loop),

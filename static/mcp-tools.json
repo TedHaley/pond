@@ -366,5 +366,18 @@
    "title": "inboxArguments",
    "type": "object"
   }
+ },
+ {
+  "name": "index_folder",
+  "description": "Index a folder from now on, or tell pond never to offer it again. Call it only with the user's answer\nto a note from pond that offers a folder. path: the folder, as the note names it. decline: true when the user\nsaid no. pond picks how to index the folder: as a git repo, as a folder of repos, or as documents.",
+  "inputSchema": {
+   "properties": {
+    "path": {"title": "Path", "type": "string"},
+    "decline": {"title": "Decline", "type": "boolean", "default": false}
+   },
+   "required": ["path"],
+   "title": "indexFolderArguments",
+   "type": "object"
+  }
  }
 ]

@@ -260,6 +260,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(note("Net savings (estimate)"))
             savings.forEach { menu.addItem(note($0)) }
         }
+        let offers = (status?["suggest"] as? [[String: Any]]) ?? []
+        if !offers.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(note("Index these folders?"))
+            for o in offers {
+                guard let path = o["path"] as? String else { continue }
+                let n = o["sessions"] as? Int ?? 0
+                let parent = NSMenuItem(title: "\(path) · \(n) sessions", action: nil, keyEquivalent: "")
+                let sub = NSMenu()
+                let yes = action("Index it", #selector(indexFolder(_:)))
+                yes.representedObject = path
+                let no = action("Do not ask again", #selector(declineFolder(_:)))
+                no.representedObject = path
+                sub.addItem(yes)
+                sub.addItem(no)
+                parent.submenu = sub
+                menu.addItem(parent)
+            }
+        }
         let thoughts = status == nil ? [] : Daemon.thoughts()
         if !thoughts.isEmpty {
             menu.addItem(.separator())
@@ -280,6 +299,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openLibrary() {
         if let library { NSWorkspace.shared.open(library) }
+    }
+
+    @objc private func indexFolder(_ sender: NSMenuItem) {
+        answerFolder(sender, decline: false)
+    }
+
+    @objc private func declineFolder(_ sender: NSMenuItem) {
+        answerFolder(sender, decline: true)
+    }
+
+    private func answerFolder(_ sender: NSMenuItem, decline: Bool) {
+        guard let path = sender.representedObject as? String else { return }
+        DispatchQueue.global().async {
+            let out = Daemon.call("index", post: ["path": path, "decline": decline])
+            guard out?["detail"] != nil || out == nil else { return }
+            let why = out?["detail"] as? String ?? "pond did not answer."
+            DispatchQueue.main.async { Program.tell("pond did not change \(path)", why) }
+        }
     }
 
     @objc private func resume(_ sender: NSMenuItem) {
