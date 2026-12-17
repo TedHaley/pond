@@ -276,6 +276,14 @@ struct PrivacyTab: View {
             } footer: {
                 Text("Patterns ignore case. * matches any text. The defaults keep keys, password exports and recovery codes out of the index.")
             }
+            Section {
+                Toggle("Check for updates once a day", isOn: m.boolBinding("update_check"))
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("pond asks GitHub for the newest release. The request sends no data about you or your index. "
+                     + "Check for Updates… in the menu works also when this is off.")
+            }
         }
         .formStyle(.grouped)
     }

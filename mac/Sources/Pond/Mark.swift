@@ -20,10 +20,15 @@ enum Mark {
         path.fill()
     }
 
-    /// A template image: the system tints it for light and dark menu bars.
-    static func menuBarImage(size: CGFloat = 18) -> NSImage {
+    /// A template image: the system tints it for light and dark menu bars. `dot` adds a small dot at the top
+    /// right, the sign that an update is available.
+    static func menuBarImage(size: CGFloat = 18, dot: Bool = false) -> NSImage {
         let img = NSImage(size: NSSize(width: size, height: size), flipped: true) { r in
             draw(in: r, color: .black)
+            if dot {
+                let d = r.width * 0.25
+                NSBezierPath(ovalIn: NSRect(x: r.maxX - d, y: r.minY, width: d, height: d)).fill()
+            }
             return true
         }
         img.isTemplate = true

@@ -29,7 +29,7 @@ Search:
 - `similar`: items that are similar in meaning to a search result.
 - `list_repos`: the indexed git repos, with their size and the number of agent sessions in each.
 - `repo`: one repo: size, languages, top folders, the start of the README, dependencies and topics.
-- `index_folder`: the answer of the user when pond offers to index a folder that they use often. With `decline` true, pond does not offer that folder again.
+- `index_folder`: index a folder, or with `decline` true stop indexing it. pond indexes folders that the user works in often on its own and tells the agent once. With `decline` true, pond removes such a folder and does not take it again.
 
 Work across sessions:
 

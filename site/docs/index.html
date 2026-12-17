@@ -99,7 +99,7 @@ measured in agent transcripts.</p>
 <ul>
   <li><strong>Agent sessions:</strong> the sessions of Claude Code (<code>~/.claude</code>), Codex (<code>~/.codex</code>), Qwen Code (<code>~/.qwen</code>), Gemini CLI (<code>~/.gemini</code>) and GitHub Copilot CLI (<code>~/.copilot</code>). You can add other folders of sessions in Settings → Sources.</li>
   <li><strong>Git repositories:</strong> the repos below your home folder, to 4 folder levels. A repo with more than 5,000 tracked files is indexed only when an agent works in it, or when you add it.</li>
-  <li><strong>Documents:</strong> the files in <code>~/Documents</code>, <code>~/Desktop</code>, <code>~/Downloads</code> and the folders that you add.</li>
+  <li><strong>Documents:</strong> the files in the folders that you add, and in the folders that you work in often: agent sessions in them on 2 or more days in 2 weeks. pond indexes no document folder by default.</li>
   <li><strong>Images, video and audio:</strong> by content, only for the files that you use. A file is in use after 2 opens, 2 edits at least one hour apart, or 1 agent session. The other files in the folder of a file in use are also in use. pond downloads the image part or the sound part of the model when the first such file is in use.</li>
 </ul>
 <p>pond never indexes files that look like secrets, such as <code>.env</code> files, keys and password exports.
