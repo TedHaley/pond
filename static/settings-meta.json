@@ -1,10 +1,6 @@
 {
  "defaults": {
-  "folders": [
-   "~/Documents",
-   "~/Desktop",
-   "~/Downloads"
-  ],
+  "folders": [],
   "sweep_roots": [
    "~"
   ],
@@ -120,7 +116,11 @@
   "memory_hook": "off",
   "memory_hook_cards": 2,
   "author": "",
-  "index_declined": []
+  "index_declined": [],
+  "index_auto": true,
+  "index_added": [],
+  "index_untold": [],
+  "update_check": true
  },
  "descriptions": {
   "folders": "Folders whose documents are indexed for search (text, Markdown, code, PDF, Word).",
@@ -165,6 +165,10 @@
   "memory_hook": "The Claude Code prompt hook that shows memory files that may apply: off, shadow (logs what it would show and shows nothing) or on. Install sets shadow until the floor for the model is measured.",
   "memory_hook_cards": "The most memory cards the prompt hook shows for one prompt (1 to 3).",
   "author": "Your name on the decisions that your agent sessions record. Empty: the git user name of the repo, else the full name of your macOS account.",
-  "index_declined": "Folders that you told pond not to index. pond does not offer them again."
+  "index_declined": "Folders that you told pond not to index. pond does not offer or take them again.",
+  "index_auto": "On: pond indexes a folder that you work in often (agent sessions in it on 3 or more days of 2 weeks) without asking, and tells your agent once. Off: your agent asks you first.",
+  "index_added": "Folders that pond indexed on its own because you work in them often.",
+  "index_untold": "Folders of index_added that pond did not tell an agent about yet, with their session and day counts.",
+  "update_check": "The menu bar app asks GitHub once a day for the newest pond release. The request sends no data about you or your index."
  }
 }

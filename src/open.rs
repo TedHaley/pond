@@ -13,6 +13,7 @@ pub enum App {
     Orca,
     ITerm,
     Terminal,
+    Ghostty,
     Unknown(String),
 }
 
@@ -33,6 +34,7 @@ pub fn app(var: impl Fn(&str) -> Option<String>) -> App {
         "Orca" => App::Orca,
         "iTerm.app" => App::ITerm,
         "Apple_Terminal" => App::Terminal,
+        "ghostty" => App::Ghostty,
         other => App::Unknown(other.to_string()),
     }
 }
@@ -51,9 +53,14 @@ pub fn app_of(origin: &Value) -> App {
 }
 
 fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
+    output(cmd, args).map(|_| ())
+}
+
+/// What `cmd` printed on success.
+fn output(cmd: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(cmd).args(args).output().map_err(|e| format!("{cmd}: {e}"))?;
     if out.status.success() {
-        return Ok(());
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
     let text = String::from_utf8_lossy(if out.stderr.is_empty() { &out.stdout } else { &out.stderr }).trim().to_string();
     Err(if text.is_empty() { format!("{cmd} failed") } else { text })
@@ -90,12 +97,30 @@ pub fn tab(command: &str, title: &str, origin: &Value, there: bool) -> Result<&'
             let rex = rex(origin);
             let session = origin["rex_session"].as_str().map(String::from).or_else(|| var("REX_SESSION"));
             // The Rex session of an earlier day can be gone. Then the tab goes to the session that Rex chooses.
-            let in_session = session.filter(|s| !s.is_empty())
-                .map(|s| run(&rex, &["run", "-s", &s, "--label", title, "--interactive", "--", "sh", "-c", command]));
-            match in_session {
-                Some(Ok(())) => Ok(()),
-                _ => run(&rex, &["run", "--label", title, "--interactive", "--", "sh", "-c", command]),
-            }.map(|_| "Rex")
+            let session = session.filter(|s| !s.is_empty());
+            let new = |s: Option<&str>| {
+                let mut args = vec!["run", "--json", "--label", title, "--interactive"];
+                if let Some(s) = s {
+                    args.extend(["-s", s]);
+                }
+                args.extend(["--", "sh", "-c", command]);
+                output(&rex, &args)
+            };
+            let (out, session) = match session.as_deref().map(|s| new(Some(s))) {
+                Some(Ok(o)) => (o, session),
+                _ => (new(None)?, None),
+            };
+            // The label of `run` names the pane. The tab shows the label of the window, so pond names it too.
+            let created: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+            if let Some(w) = created["window_id"].as_str() {
+                let mut args = vec!["window", "rename"];
+                if let Some(s) = session.as_deref() {
+                    args.extend(["-s", s]);
+                }
+                args.extend([w, title]);
+                let _ = run(&rex, &args);
+            }
+            Ok("Rex")
         }
         App::Orca => {
             let dir = origin["orca_bin_dir"].as_str().map(String::from).or_else(|| var("ORCA_CLI_BIN_DIR"));
@@ -107,6 +132,11 @@ pub fn tab(command: &str, title: &str, origin: &Value, there: bool) -> Result<&'
             apple(command))]).map(|_| "iTerm"),
         App::Terminal => run("osascript", &["-e", &format!("tell application \"Terminal\"\n activate\n do script {}\nend tell", apple(command))])
             .map(|_| "Terminal"),
+        // Ghostty 1.4 and later: the shell of the new tab gets the command as typed input, as in iTerm.
+        App::Ghostty => run("osascript", &["-e", &format!(
+            "tell application \"Ghostty\"\n set cfg to new surface configuration\n set initial input of cfg to {} & linefeed\n \
+             if (count of windows) > 0 then\n  new tab in front window with configuration cfg\n else\n  new window with configuration cfg\n end if\n \
+             activate\nend tell", apple(command))]).map(|_| "Ghostty"),
         App::Unknown(name) => Err(if name.is_empty() { "this terminal does not say which app it runs in".to_string() }
                                   else { format!("pond cannot open a tab in {name}") }),
     }
@@ -132,6 +162,13 @@ pub fn focus(origin: &Value) -> Result<&'static str, String> {
             let pane = origin["tmux_pane"].as_str().ok_or("the record has no tmux pane")?;
             run("tmux", &["select-window", "-t", pane]).and_then(|_| run("tmux", &["select-pane", "-t", pane])).map(|_| "tmux")
         }
+        // The agent is the foreground process of its Ghostty terminal, so the terminal's pid is the agent's pid.
+        App::Ghostty => {
+            let pid = origin["agent_pid"].as_u64().ok_or("the record has no agent pid")?;
+            run("osascript", &["-e", &format!(
+                "tell application \"Ghostty\"\n repeat with t in terminals\n  if pid of t is {pid} then\n   focus t\n   activate\n   return\n  end if\n \
+                 end repeat\nend tell\nerror \"no Ghostty terminal runs the session\"")]).map(|_| "Ghostty")
+        }
         other => Err(format!("pond cannot show a pane in {other:?}")),
     }
 }
@@ -149,7 +186,8 @@ mod tests {
         assert_eq!(app(env(&[("TERM_PROGRAM", "Orca")])), App::Orca);
         assert_eq!(app(env(&[("TERM_PROGRAM", "rex")])), App::Rex);
         assert_eq!(app(env(&[("TERM_PROGRAM", "iTerm.app"), ("TMUX", "/tmp/tmux-501/default,1,0")])), App::Tmux);
-        assert_eq!(app(env(&[("TERM_PROGRAM", "ghostty")])), App::Unknown("ghostty".into()));
+        assert_eq!(app(env(&[("TERM_PROGRAM", "ghostty")])), App::Ghostty);
+        assert_eq!(app(env(&[("TERM_PROGRAM", "WezTerm")])), App::Unknown("WezTerm".into()));
         assert_eq!(app(env(&[])), App::Unknown(String::new()));
     }
 
@@ -166,8 +204,32 @@ mod tests {
         assert_eq!(pick(App::ITerm, &rex, false), App::ITerm);
         assert_eq!(pick(App::ITerm, &rex, true), App::Rex);
         assert_eq!(pick(App::Unknown(String::new()), &rex, false), App::Rex);
-        assert_eq!(pick(App::Terminal, &json!({"term": "ghostty"}), true), App::Terminal);
+        assert_eq!(pick(App::Terminal, &json!({"term": "ghostty"}), true), App::Ghostty);
+        assert_eq!(pick(App::Terminal, &json!({"term": "WezTerm"}), true), App::Terminal);
         assert_eq!(pick(App::Terminal, &Value::Null, true), App::Terminal);
+    }
+
+    /// Opens a real Ghostty tab: `cargo test ghostty_tab -- --ignored`.
+    #[test]
+    #[ignore]
+    fn ghostty_tab() {
+        assert_eq!(tab("echo pond-ghostty-test > /tmp/pond-ghostty-test", "test", &json!({"term": "ghostty"}), true), Ok("Ghostty"));
+    }
+
+    /// Opens a real Rex tab named "pond tab test", in the session of REX_SESSION: `cargo test rex_tab -- --ignored`.
+    #[test]
+    #[ignore]
+    fn rex_tab() {
+        assert_eq!(tab("sleep 20", "pond tab test", &json!({"term": "rex"}), true), Ok("Rex"));
+    }
+
+    /// Shows a real Ghostty terminal: `POND_TEST_PID=<pid> cargo test ghostty_focus -- --ignored`.
+    #[test]
+    #[ignore]
+    fn ghostty_focus() {
+        let pid: u64 = std::env::var("POND_TEST_PID").unwrap().parse().unwrap();
+        assert_eq!(focus(&json!({"term": "ghostty", "agent_pid": pid, "open": true})), Ok("Ghostty"));
+        assert!(focus(&json!({"term": "ghostty", "agent_pid": 1, "open": true})).is_err());
     }
 
     #[test]
