@@ -388,7 +388,16 @@ fn notify_now(t: &Todo, now: i64) -> bool {
 /// The due todos with no `notified_at` that can show at `now`: id, text, title, all_day, overdue, and the thought
 /// with its name.
 pub fn due_unnotified(db: &Db, ix: Option<&Index>, now: i64) -> Value {
-    let items: Vec<Value> = due(db, now).into_iter().filter(|t| notify_now(t, now) && !notified(db, t.id)).map(|t| {
+    due_items(db, ix, now, true)
+}
+
+/// Every todo that is due at `now`, notified or not, in the form of `due_unnotified`.
+pub fn due_all(db: &Db, ix: Option<&Index>, now: i64) -> Value {
+    due_items(db, ix, now, false)
+}
+
+fn due_items(db: &Db, ix: Option<&Index>, now: i64, unnotified: bool) -> Value {
+    let items: Vec<Value> = due(db, now).into_iter().filter(|t| !unnotified || (notify_now(t, now) && !notified(db, t.id))).map(|t| {
         let thought = thought_of(ix, &t);
         let name = thought.as_deref().and_then(|th| ix?.thought(th)).and_then(|v| v["name"].as_str().map(String::from));
         let overdue = match t.due_at {

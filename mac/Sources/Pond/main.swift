@@ -280,6 +280,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(parent)
             }
         }
+        let due = status == nil ? [] : TodoAlerts.dueNow()
+        if !due.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(note("Due"))
+            for t in due {
+                var title = t["title"] as? String ?? (t["text"] as? String ?? "")
+                if title.count > 60 { title = title.prefix(59) + "…" }
+                guard let thought = t["thought"] as? String, !thought.isEmpty else {
+                    menu.addItem(note(title))
+                    continue
+                }
+                let i = action(title, #selector(resume(_:)))
+                i.representedObject = [thought, t["thought_name"] as? String ?? ""]
+                menu.addItem(i)
+            }
+        }
         let thoughts = status == nil ? [] : Daemon.thoughts()
         if !thoughts.isEmpty {
             menu.addItem(.separator())

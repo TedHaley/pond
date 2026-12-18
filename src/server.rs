@@ -150,6 +150,11 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
             Some(db) => (200, Some(crate::todo::due_unnotified(db, engine.map(|e| &*e.ix), store::now() as i64))),
             None => (503, Some(json!({"detail": "the memory store (store.db) did not open"}))),
         },
+        // Every due todo, notified or not.
+        ("GET", "/todos/due/all") => match crate::memstore::db() {
+            Some(db) => (200, Some(crate::todo::due_all(db, engine.map(|e| &*e.ix), store::now() as i64))),
+            None => (503, Some(json!({"detail": "the memory store (store.db) did not open"}))),
+        },
         ("POST", "/todos/notified") => {
             let ids: Vec<String> = serde_json::from_slice::<Value>(&req.body).ok()
                 .and_then(|v| v["ids"].as_array().map(|a| a.iter().filter_map(|i| i.as_str().map(String::from)).collect()))

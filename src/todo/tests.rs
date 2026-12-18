@@ -255,6 +255,8 @@ fn a_due_todo_is_announced_once_with_all_day_or_its_time() {
     assert_eq!(mark_notified(&f.db, &["t1".into(), "t1".into(), "bad".into()], 1), 1);
     assert_eq!(titles("2026-12-18 09:50"), vec!["Overdue since 16:00: late call", "At 10:00 (in 10 min): call"]);
     assert_eq!(titles("2026-12-19 07:00")[1], "Overdue since 10:00: call");
+    let all = due_all(&f.db, None, ts("2026-12-18 09:50"));
+    assert_eq!(all["todos"].as_array().unwrap().len(), 3, "the menu lists notified todos too");
 }
 
 #[test]
