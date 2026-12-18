@@ -77,6 +77,26 @@ fn ts(v: &str) -> i64 {
 }
 
 #[test]
+fn a_store_with_the_first_todo_table_gets_the_later_columns() {
+    let dir = std::env::temp_dir().join(format!("pond-todo-migrate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("store.db");
+    {
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.execute_batch("CREATE TABLE todo (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, text TEXT NOT NULL, due TEXT, \
+                         session_id TEXT, thought_id TEXT, cwd TEXT, branch TEXT, status TEXT NOT NULL DEFAULT 'open', \
+                         closed_at INTEGER, closed_session TEXT, reason TEXT) STRICT;").unwrap();
+    }
+    let db = memstore::open(&path).unwrap();
+    let cols: Vec<String> = db.read(|c| c.prepare("SELECT name FROM pragma_table_info('todo')")?.query_map([], |r| r.get(0))?.collect()).unwrap();
+    assert!(cols.contains(&"due_at".to_string()) && cols.contains(&"notified_at".to_string()), "{cols:?}");
+    drop(db);
+    memstore::open(&path).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn add_tags_the_session_and_its_thought_and_list_shows_the_links() {
     let f = Fixture::new("add");
     f.thought("th_li", "LinkedIn graph", "s-1");

@@ -32,6 +32,20 @@ CREATE TABLE IF NOT EXISTS todo_seen (
 ) STRICT;
 ";
 
+/// The columns that came after the first `todo` table, with their types.
+const LATER_COLUMNS: [(&str, &str); 2] = [("due_at", "INTEGER"), ("notified_at", "INTEGER")];
+
+/// Add the LATER_COLUMNS that a `todo` table made by an earlier build does not have.
+pub fn add_columns(c: &rusqlite::Connection) -> rusqlite::Result<()> {
+    for (name, ty) in LATER_COLUMNS {
+        let has = c.prepare("SELECT 1 FROM pragma_table_info('todo') WHERE name = ?")?.exists([name])?;
+        if !has {
+            c.execute_batch(&format!("ALTER TABLE todo ADD COLUMN {name} {ty}"))?;
+        }
+    }
+    Ok(())
+}
+
 /// The maximum number of characters in a todo's text and in the reason it closed.
 const TEXT: usize = 300;
 /// `list` shows at most this many items.
