@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>pond privacy: a local index, and what goes over the network</title>
-<meta name="description" content="pond indexes and searches on your Mac. This page lists where pond keeps data, what it changes, and each time it uses the network: the app download, the model download and the update check.">
+<meta name="description" content="pond indexes and searches on your Mac. This page lists where pond keeps data, what it changes, and each time it uses the network: the app download and the model download.">
 <link rel="canonical" href="https://pond.wiki/docs/privacy/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="pond">
 <meta property="og:title" content="pond privacy: a local index, and what goes over the network">
-<meta property="og:description" content="pond indexes and searches on your Mac. This page lists where pond keeps data, what it changes, and each time it uses the network: the app download, the model download and the update check.">
+<meta property="og:description" content="pond indexes and searches on your Mac. This page lists where pond keeps data, what it changes, and each time it uses the network: the app download and the model download.">
 <meta property="og:url" content="https://pond.wiki/docs/privacy/">
 <meta property="og:image" content="https://pond.wiki/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/docs/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Privacy and data","description":"pond indexes and searches on your Mac. This page lists where pond keeps data, what it changes, and each time it uses the network: the app download, the model download and the update check.","url":"https://pond.wiki/docs/privacy/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Privacy and data","description":"pond indexes and searches on your Mac. This page lists where pond keeps data, what it changes, and each time it uses the network: the app download and the model download.","url":"https://pond.wiki/docs/privacy/","isPartOf":{"@type":"WebSite","name":"pond","url":"https://pond.wiki/"},"about":{"@type":"SoftwareApplication","name":"pond","applicationCategory":"DeveloperApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -58,9 +58,10 @@ from this log. For the prompt hook, the log keeps the length of the prompt, not 
 <a href="/docs/install/#what-install-does">What install changes</a>.</p>
 
 <h2 id="network">When pond uses the network</h2>
-<div class="tbl"><table><thead><tr><th>When</th><th>What goes over the network</th><th>To</th></tr></thead><tbody><tr><td>You run the install script</td><td>The download of <code>Pond.dmg</code></td><td>GitHub Releases</td></tr><tr><td>The first start of the daemon</td><td>The download of the config, the tokenizer and the text part of EmbeddingGemma 2</td><td>Hugging Face (<code>huggingface.co</code>)</td></tr><tr><td>The first image, video or audio file in use</td><td>The download of the image part (about 340 MB) or the sound part (about 610 MB) of the model</td><td>Hugging Face</td></tr><tr><td>30 seconds after the menu bar app starts, then once a day, and when you choose Check for Updates…</td><td>A request for the version number and notes of the newest release. It sends no data about you or your index. The setting <code>update_check</code> (Settings › Privacy) turns off the daily check.</td><td>GitHub (<code>api.github.com</code>)</td></tr><tr><td>You click Update</td><td>The download of the install script and <code>Pond.dmg</code> of that release</td><td>GitHub</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>When</th><th>What goes over the network</th><th>To</th></tr></thead><tbody><tr><td>You run the install script</td><td>The download of <code>Pond.dmg</code></td><td>GitHub Releases</td></tr><tr><td>The first start of the daemon</td><td>The download of the config, the tokenizer and the text part of EmbeddingGemma 2</td><td>Hugging Face (<code>huggingface.co</code>)</td></tr><tr><td>The first image, video or audio file in use</td><td>The download of the image part (about 340 MB) or the sound part (about 610 MB) of the model</td><td>Hugging Face</td></tr></tbody></table></div>
 <p>If <code>HF_TOKEN</code> is set, or a Hugging Face token file exists, the model download sends that token.
-pond makes no other network calls. It does not call your git remotes.</p>
+pond makes no other network calls. It does not look for updates, and it does not call GitHub or your git
+remotes.</p>
 <p><code>pond export</code> writes all your sessions, memories and artifacts to a file on your Mac. The file holds
 everything, with absolute paths and session ids. pond sends nothing. <code>pond cloud</code> only runs the
 separate <code>pond-cloud</code> add-on, when you installed it. See

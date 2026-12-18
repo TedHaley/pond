@@ -237,6 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
+        TodoAlerts.shared.start()
         // The install script runs install before it opens the app. An app from the disk image offers it here, once.
         let agent = ("~/Library/LaunchAgents/wiki.pond.plist" as NSString).expandingTildeInPath
         if !FileManager.default.fileExists(atPath: agent), !UserDefaults.standard.bool(forKey: "installOffered") {
@@ -299,6 +300,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 sub.addItem(stop)
                 parent.submenu = sub
                 menu.addItem(parent)
+            }
+        }
+        let due = status == nil ? [] : TodoAlerts.dueNow()
+        if !due.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(note("Due"))
+            for t in due {
+                var title = t["title"] as? String ?? (t["text"] as? String ?? "")
+                if title.count > 60 { title = title.prefix(59) + "…" }
+                guard let thought = t["thought"] as? String, !thought.isEmpty else {
+                    menu.addItem(note(title))
+                    continue
+                }
+                let i = action(title, #selector(resume(_:)))
+                i.representedObject = [thought, t["thought_name"] as? String ?? ""]
+                menu.addItem(i)
             }
         }
         let thoughts = status == nil ? [] : Daemon.thoughts()

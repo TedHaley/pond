@@ -223,6 +223,7 @@ fn call(name: &str, a: &Map<String, Value>, conn: &Conn, e: &Arc<Engine>) -> Res
         "forget" => e.busy("memory", || crate::remember::mcp_forget(e, a, conn)),
         "memory" => crate::memtool::mcp_memory(e, a, conn),
         "record_state" => crate::memtool::mcp_record_state(e, a, conn),
+        "todo" => crate::todo::mcp_todo(e, a, conn),
         "post" => crate::bus::mcp_post(e, a, conn),
         "inbox" => crate::bus::mcp_inbox(e, a, conn),
         "publish_artifact" => crate::artifact::mcp_publish(e, a, conn),

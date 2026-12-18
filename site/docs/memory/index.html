@@ -87,6 +87,29 @@ cannot show: the next step, a blocker, or who or what the work waits on. The sta
 <code>waiting</code>, <code>blocked</code>, <code>done</code> or <code>dropped</code>. pond shows the state on
 the <a href="/docs/thoughts/">thought</a>, with its date. It marks the state when newer work exists.</p>
 
+<h2 id="todo">Todo queue</h2>
+<p><code>todo</code> keeps the items to follow up on after a session stops: a download, an email or a review to
+wait for. Each item keeps the session and the thought where an agent added it. A thought can have many items.
+A later session calls <code>todo</code> with no arguments to get the queue. Then it opens the work of an item
+with <code>recall</code> and its <code>pond://</code> link, and closes the item with <code>done</code> or
+<code>drop</code>.</p>
+<p>An item is due all day or at a time:</p>
+<ul>
+<li>A day only (<code>2027-01-05</code>, <code>tomorrow</code>, <code>3d</code>, <code>2w</code>) makes an all-day
+item. It is due from the start of the day. Its notification comes at 09:00.</li>
+<li>A time (<code>2027-01-05 14:00</code>, <code>tomorrow 9am</code>, <code>today 17:30</code>, <code>30m</code>,
+<code>2h</code>) makes a timed item. It is due 15 minutes before the time, as a heads-up.</li>
+</ul>
+<p>When an item is due, pond tells you in two ways:</p>
+<ul>
+<li>The prompt hook puts a card of the due items before the next prompt of each session. Each line says "all day"
+or the time, for example "today at 14:00, in 12 min". A session gets each item one time a day. The card goes out
+in every hook mode, also <code>off</code>.</li>
+<li>The menu bar app shows a macOS notification one time for each due item, for example "At 14:00 (in 15 min)" or
+"Today (all day)". It checks every 5 minutes. A click on the notification opens the thought of the item with
+<code>pond open</code>.</li>
+</ul>
+
 <h2 id="decisions">Earlier decisions</h2>
 <p><code>decisions</code> finds earlier decisions about a topic in your other sessions and memory files. The MCP
 server tells agents to call it before they recommend a design, a threshold, a rule or an approach. If an earlier

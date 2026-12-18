@@ -283,6 +283,24 @@
   }
  },
  {
+  "name": "todo",
+  "description": "The user's todo queue: things to follow up on later, across sessions. Each todo keeps the thought and session\nwhere it was added, so a later session can open the work behind it. action add: store text, and due when it has a date. A day\nonly (2027-01-05, tomorrow, 3d, 2w) is all day. A time (2027-01-05 14:00, tomorrow 9am, today 17:30, 30m, 2h) gets\na heads-up 15 minutes before. Ask the user for the time when it matters. pond tags your session and its thought. action list (the default): the open todos, due\nones first, each with its pond:// links; all: true adds the closed ones. action done or drop: close the todo id\n(t12), with an optional reason. Add a todo for a follow-up that outlives this session, such as a download, an email\nor a review to wait for. Use record_state for the state of the work itself.",
+  "inputSchema": {
+   "properties": {
+    "action": {"default": "list", "title": "Action", "type": "string", "enum": ["add", "list", "done", "drop"]},
+    "text": {"title": "Text", "type": "string", "maxLength": 300, "description": "add: what to follow up on"},
+    "due": {"title": "Due", "type": "string", "description": "add: a day for all day (YYYY-MM-DD, tomorrow, 3d, 2w), or a time (YYYY-MM-DD HH:MM, tomorrow 9am, today 17:30, 30m, 2h)"},
+    "id": {"title": "Id", "type": "string", "description": "done or drop: the todo id, such as t12"},
+    "reason": {"title": "Reason", "type": "string", "maxLength": 300, "description": "done or drop: why it closed"},
+    "all": {"default": false, "title": "All", "type": "boolean", "description": "list: also the closed todos"},
+    "thought": {"title": "Thought", "type": "string", "description": "add: th_... or a pond:// link, when pond cannot tell your session"},
+    "session": {"title": "Session", "type": "string", "description": "your Claude session id, when you know it"}
+   },
+   "title": "todoArguments",
+   "type": "object"
+  }
+ },
+ {
   "name": "publish_artifact",
   "description": "Publish one static HTML page as an artifact on this Mac, and get its local URL for the user. Use it when a page\nis clearer than text: a report, a chart, a diagram or a small tool. The page is one self-contained HTML document of\nat most 2 MiB. With no id, pond makes a new artifact with version 1. With an id, pond adds a version: pass the live\nversion that you read as base_version. If base_version is not the live version, the error names the live version;\nread it and publish again. Versions never change. The artifact stays on this Mac. Returns {id, version, url}.",
   "inputSchema": {

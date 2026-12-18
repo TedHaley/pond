@@ -60,6 +60,7 @@ When the user asks for one piece of work, or for the details of a number, show t
 
 The state of a thought comes from evidence first (PRs, tickets). A `state (agent, <date>)` line from `record_state`
 adds the next step or a blocker; say its date. For saved memories, call `memory` (skill pond-memory).
+If the user asks what is open or what to follow up on, also call `todo`. It lists the open todos with the thought of each.
 
 ## Do not guess
 
