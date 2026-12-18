@@ -1,6 +1,8 @@
 //! Folders that the user works in often and that pond does not index. The daemon finds them from the files that
-//! agent sessions touched. The hooks give the agent a note to ask the user, at most once a day for each folder, and
-//! the menu bar item lists them. The user's answer goes to `answer`: index the folder, or never offer it again.
+//! agent sessions touched. With the setting `index_auto` on (the default), pond indexes each one at once, adds it
+//! to `index_added`, and the hooks tell the agent once. With it off, the hooks give the agent a note to ask the
+//! user, at most once a day for each folder. The menu bar item lists both. `answer` takes the user's answer: index
+//! the folder, or (decline) stop indexing it and never take it again.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -34,11 +36,60 @@ pub struct Candidate {
 
 static LIST: RwLock<Vec<Candidate>> = RwLock::new(Vec::new());
 static OFFERED: Mutex<Option<HashMap<String, f64>>> = Mutex::new(None);
+/// The folders that pond indexed on its own and did not tell an agent about yet. The setting `index_untold`
+/// keeps them over a restart of the daemon.
+static ADDED: Mutex<Vec<Candidate>> = Mutex::new(Vec::new());
+static ENGINE: std::sync::OnceLock<Arc<Engine>> = std::sync::OnceLock::new();
 
-/// Find the folders again. The engine calls this on its own thread.
-pub fn refresh(ix: &Index) {
-    let found = find(ix, store::now());
-    *LIST.write().unwrap_or_else(|e| e.into_inner()) = found;
+/// Find the folders again, and with `index_auto` on, index them. The engine calls this on its own thread.
+pub fn refresh(e: &Arc<Engine>) {
+    if ENGINE.set(e.clone()).is_ok() {
+        let cfg = e.ix.config();
+        let untold = cfg.get("index_untold").as_array().cloned().unwrap_or_default();
+        ADDED.lock().unwrap_or_else(|e| e.into_inner()).extend(untold.iter().filter_map(|u| Some(Candidate {
+            path: cfg.expand(u["path"].as_str()?).to_string_lossy().to_string(),
+            sessions: u["sessions"].as_u64().unwrap_or(0) as usize,
+            days: u["days"].as_u64().unwrap_or(0) as usize,
+        })));
+    }
+    let found = find(&e.ix, store::now());
+    if e.ix.config().get("index_auto").as_bool().unwrap_or(true) {
+        for c in found {
+            match add(e, &c) {
+                Ok(()) => {
+                    ADDED.lock().unwrap_or_else(|e| e.into_inner()).push(c);
+                    save_untold(e);
+                }
+                Err(err) => eprintln!("[suggest] {}: {err}", tilde(&c.path)),
+            }
+        }
+        LIST.write().unwrap_or_else(|e| e.into_inner()).clear();
+    } else {
+        *LIST.write().unwrap_or_else(|e| e.into_inner()) = found;
+    }
+}
+
+fn save_untold(e: &Arc<Engine>) {
+    let list: Vec<Value> = ADDED.lock().unwrap_or_else(|e| e.into_inner()).iter()
+        .map(|c| json!({"path": tilde(&c.path), "sessions": c.sessions, "days": c.days})).collect();
+    let mut changes = serde_json::Map::new();
+    changes.insert("index_untold".into(), json!(list));
+    if let Err(err) = e.change_settings(&changes) {
+        eprintln!("[suggest] index_untold: {err}");
+    }
+}
+
+/// Index a folder that the user works in often, and keep it in `index_added`.
+fn add(e: &Arc<Engine>, c: &Candidate) -> Result<(), String> {
+    let (_, changes) = e.ix.mcp_index_path(&c.path, None)?;
+    let mut changes = changes.as_object().cloned().unwrap_or_default();
+    let mut added = e.ix.config().strs("index_added");
+    let t = tilde(&c.path);
+    if !added.contains(&t) {
+        added.push(t);
+    }
+    changes.insert("index_added".into(), json!(added));
+    e.change_settings(&changes).map(|_| ())
 }
 
 /// The folders that pond offers now.
@@ -140,6 +191,18 @@ fn chrono_day(secs: f64) -> String {
 /// The note for the agent when `path` (a file or a working folder) is in a folder that pond offers, and pond did
 /// not offer that folder in the last day.
 pub fn offer(path: &str) -> Option<String> {
+    // A folder that pond indexed on its own: the agent is told once.
+    let found = {
+        let mut added = ADDED.lock().unwrap_or_else(|e| e.into_inner());
+        added.iter().position(|c| under(path, &c.path)).map(|i| added.remove(i))
+    };
+    if let Some(c) = found {
+        // saved on another thread: the hook answers within its budget
+        if let Some(e) = ENGINE.get().cloned() {
+            std::thread::spawn(move || save_untold(&e));
+        }
+        return Some(told(&c));
+    }
     let c = list().into_iter().find(|c| under(path, &c.path))?;
     let now = store::now();
     let mut g = OFFERED.lock().unwrap_or_else(|e| e.into_inner());
@@ -159,7 +222,15 @@ fn note(c: &Candidate) -> String {
              ask again. Then continue the task.", c.sessions, c.days)
 }
 
-/// The user's answer for a folder: index it from now on, or (`decline`) never offer it again.
+fn told(c: &Candidate) -> String {
+    let p = tilde(&c.path);
+    format!("pond now indexes {p}, because the user worked there in {} agent sessions on {} days in the last two \
+             weeks. Tell the user in one line. If the user does not want it, call the pond tool `index_folder` with \
+             path \"{p}\" and decline true.", c.sessions, c.days)
+}
+
+/// The user's answer for a folder: index it from now on, or (`decline`) stop indexing it and never offer or take
+/// it again.
 pub fn answer(e: &Arc<Engine>, path: &str, decline: bool, cwd: Option<&str>) -> Result<Value, String> {
     let cfg = e.ix.config();
     let mut abs = cfg.expand(path.trim());
@@ -175,8 +246,26 @@ pub fn answer(e: &Arc<Engine>, path: &str, decline: bool, cwd: Option<&str>) -> 
         }
         let mut changes = serde_json::Map::new();
         changes.insert("index_declined".into(), json!(cur));
+        // A folder that pond indexed on its own leaves the lists that index it.
+        let added = cfg.strs("index_added");
+        let was_added = added.iter().any(|a| cfg.expand(a) == abs);
+        if was_added {
+            changes.insert("index_added".into(), json!(added.into_iter().filter(|a| cfg.expand(a) != abs).collect::<Vec<_>>()));
+            for key in ["folders", "repos", "session_folders"] {
+                let cur = cfg.strs(key);
+                let kept: Vec<String> = cur.iter().filter(|f| cfg.expand(f) != abs).cloned().collect();
+                if kept.len() != cur.len() {
+                    changes.insert(key.into(), json!(kept));
+                }
+            }
+        }
+        ADDED.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| !under(&c.path, &abs_text));
+        let untold: Vec<Value> = ADDED.lock().unwrap_or_else(|e| e.into_inner()).iter()
+            .map(|c| json!({"path": tilde(&c.path), "sessions": c.sessions, "days": c.days})).collect();
+        changes.insert("index_untold".into(), json!(untold));
         e.change_settings(&changes)?;
-        json!({"path": t, "declined": true, "note": "pond does not offer this folder again."})
+        let note = if was_added { "pond stops indexing this folder and does not take it again." } else { "pond does not offer this folder again." };
+        json!({"path": t, "declined": true, "note": note})
     } else {
         let (answer, changes) = e.ix.mcp_index_path(&abs_text, cwd)?;
         if let Some(changes) = changes.as_object() {
@@ -218,6 +307,12 @@ mod tests {
         assert!(under("/a/b/c", "/a/b"));
         assert!(under("/a/b", "/a/b"));
         assert!(!under("/a/bc", "/a/b"));
+    }
+
+    #[test]
+    fn the_notice_says_why_and_how_to_undo() {
+        let n = told(&Candidate { path: "/x/notes".into(), sessions: 4, days: 3 });
+        assert!(n.contains("now indexes") && n.contains("4 agent sessions on 3 days") && n.contains("decline true"));
     }
 
     #[test]

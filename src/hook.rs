@@ -472,7 +472,9 @@ pub fn handle(body: &[u8], env: Option<&Env>, t0: Instant) -> Outcome {
         (Some(c), None) => c.clone(),
         (None, None) => String::new(),
     };
-    let text = match crate::suggest::offer(&log.cwd) {
+    // An offer is shown only once, so it is taken only when the answer still goes out within the budget.
+    let offer = if t0.elapsed() < budget { crate::suggest::offer(&log.cwd) } else { None };
+    let text = match offer {
         Some(o) if text.is_empty() => o,
         Some(o) => format!("{text}\n\n{o}"),
         None if text.is_empty() => return Outcome { code: 204, body: None, log },

@@ -106,7 +106,7 @@ pub struct Config {
 
 pub fn defaults() -> Value {
     json!({
-        "folders": ["~/Documents", "~/Desktop", "~/Downloads"],
+        "folders": [],
         "sweep_roots": ["~"],
         "sweep_depth": 4,
         "max_repo_files": 5000,

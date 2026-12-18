@@ -383,6 +383,7 @@ impl Engine {
             "cloud": crate::cloud::status(&store::home()),
             "suggest": crate::suggest::list().into_iter()
                 .map(|c| json!({"path": crate::suggest::tilde(&c.path), "sessions": c.sessions, "days": c.days})).collect::<Vec<_>>(),
+            "index_added": self.ix.config().strs("index_added"),
         });
         if let Some((_, Value::Object(counts))) = &*self.counts.lock().unwrap_or_else(|e| e.into_inner()) {
             out.as_object_mut().expect("object").extend(counts.clone());
@@ -478,9 +479,9 @@ impl Engine {
         spawn("usage-backfill", move || {
             ix.backfill_usage(&log);
         });
-        let ix = self.ix.clone();
+        let me = self.clone();
         spawn("suggest", move || loop {
-            crate::suggest::refresh(&ix);
+            crate::suggest::refresh(&me);
             std::thread::sleep(SUGGEST_REFRESH);
         });
         let loops: [(&str, fn(&Arc<Engine>)); 5] = [("sessions", Engine::session_loop), ("files", Engine::file_loop),

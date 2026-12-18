@@ -244,10 +244,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             UserDefaults.standard.set(true, forKey: "installOffered")
             DispatchQueue.main.async { Program.install() }
         }
+        Update.changed = { [weak self] in
+            self?.item.button?.image = Mark.menuBarImage(dot: Update.available != nil)
+        }
+        Update.start()
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let r = Update.available {
+            menu.addItem(action("Update to pond \(r.version)…", #selector(update)))
+            menu.addItem(.separator())
+        }
         let status = Daemon.call("status")
         menu.addItem(note(Daemon.stateLine(status)))
         library = Daemon.libraryPage(status)
@@ -280,6 +288,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(parent)
             }
         }
+        let added = ((status?["index_added"] as? [String]) ?? []).suffix(5)
+        if !added.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(note("Indexed because you work there often"))
+            for path in added.reversed() {
+                let parent = NSMenuItem(title: path, action: nil, keyEquivalent: "")
+                let sub = NSMenu()
+                let stop = action("Stop indexing", #selector(declineFolder(_:)))
+                stop.representedObject = path
+                sub.addItem(stop)
+                parent.submenu = sub
+                menu.addItem(parent)
+            }
+        }
         let due = status == nil ? [] : TodoAlerts.dueNow()
         if !due.isEmpty {
             menu.addItem(.separator())
@@ -308,6 +330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
+        menu.addItem(action("Check for Updates…", #selector(checkUpdates)))
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
         menu.addItem(action("Quit", #selector(quit), key: "q"))
     }
@@ -339,6 +362,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func resume(_ sender: NSMenuItem) {
         guard let pair = sender.representedObject as? [String], pair.count == 2 else { return }
         Program.open(thought: pair[0], name: pair[1])
+    }
+
+    @objc private func update() {
+        Update.offer()
+    }
+
+    @objc private func checkUpdates() {
+        Update.check(byHand: true)
     }
 
     @objc private func openSettings() {

@@ -24,7 +24,9 @@ It has four parts:
   work on, the result of their turns, and a warning when another session changed the file that it edits. pond
   reads this from the session transcripts.
 - **A menu bar item** that shows the state, the counts of your records and the net savings of your queries. It
-  continues one of your newest thoughts in a new terminal tab, and it opens the settings.
+  continues one of your newest thoughts in a new terminal tab, and it opens the settings. When a new release is
+  available, it shows a dot and "Update to pond X". The update replaces the app and the program, and keeps your
+  index and settings.
 
 Everything stays on your Mac. pond has one model, EmbeddingGemma, for the embeddings. It has no text model.
 
@@ -105,7 +107,8 @@ pond watch               # a list of the newest thoughts that refreshes itself
 pond records where each session ran: the terminal app, its pane and the entry point of the agent. The hooks and
 the MCP bridge send this, and the transcript gives the entry point. `pond open` opens a tab in the app of your
 terminal. `pond open --there` uses the app where the session ran. If the session still runs, `pond open` shows
-its pane and starts no new session. pond can show a pane in Rex and tmux.
+its pane and starts no new session. pond opens tabs in Terminal, iTerm, Ghostty (1.4 or later), Rex, Orca and
+tmux. It can show a pane in Ghostty, Rex and tmux.
 
 Each thought has a `pond://thought/th_…` link. Paste the link into an agent session to continue that work.
 
@@ -117,10 +120,10 @@ pond search "retry logic for webhooks" --kind code
 
 Agents use the same search through MCP.
 
-pond offers to index a folder that it does not index when you work there often: 3 or more agent sessions on 2 or
-more days in the last 14 days. The agent asks you once, then calls `index_folder` with your answer. The menu bar
-item shows the same offers. If you decline, pond adds the folder to the setting `index_declined` and does not ask
-again.
+pond indexes a folder on its own when you work there often: 3 or more agent sessions on 2 or more days in the last
+14 days. It tells your agent once, and the menu bar item lists the folder with "Stop indexing". To stop, tell your
+agent, which calls `index_folder` with `decline` true. pond then removes the folder and adds it to the setting
+`index_declined`. With the setting `index_auto` off, your agent asks you before pond indexes a folder.
 
 ## Export
 
