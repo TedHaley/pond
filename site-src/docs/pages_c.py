@@ -80,6 +80,12 @@ MEMORY = [
      "<code>thought</code>, <code>session</code>",
      "Records what the evidence of the work cannot show: the next step, a blocker, or who the work waits on. pond "
      "shows this line with its date after the evidence of the thought, and marks it when newer work exists."),
+    ("todo", "<code>action</code> = <code>list</code> | <code>add</code> | <code>done</code> | <code>drop</code>; for add "
+     "<code>text</code>, <code>due</code>, <code>thought</code>; for done or drop <code>id</code>, <code>reason</code>; "
+     "for list <code>all</code>; also <code>session</code>",
+     "The todo queue across sessions. <code>add</code> stores one item with the session and thought of the caller, "
+     "and returns its id, for example <code>t12</code>. <code>list</code> gives the open items, due ones first, each "
+     "with its <code>pond://</code> links. <code>done</code> and <code>drop</code> close one item."),
 ]
 
 SESSIONS = [
@@ -112,18 +118,18 @@ ARTIFACTS = [
 
 page("mcp-tools", "MCP tools",
      "pond MCP tools reference: search, thoughts, decisions, memory, sessions and artifacts",
-     "Reference for the 19 tools of the pond MCP server: search, read, similar, list_repos, repo, thoughts, "
-     "recall, name_thought, decisions, remember, forget, memory, record_state, post, inbox, publish_artifact, artifacts, "
-     "read_artifact and delete_artifact, with their arguments.",
+     "Reference for the 20 tools of the pond MCP server: search, read, similar, list_repos, repo, thoughts, "
+     "recall, name_thought, decisions, remember, forget, memory, record_state, todo, post, inbox, publish_artifact, "
+     "artifacts, read_artifact and delete_artifact, with their arguments.",
      "MCP tools reference",
-     "This page lists the 19 tools of the pond MCP server, their arguments and what they return.",
+     "This page lists the 20 tools of the pond MCP server, their arguments and what they return.",
      f"""
-<p>Every connection gets all 19 tools. Each tool obeys the <a href="/docs/agents/#scope">scope</a> of the
+<p>Every connection gets all 20 tools. Each tool obeys the <a href="/docs/agents/#scope">scope</a> of the
 connection, but the artifact tools do not use it. A default value follows <code>=</code>.</p>
 {table(["Group", "Tools"], [
     ["Search", "<code>search</code>, <code>read</code>, <code>similar</code>, <code>list_repos</code>, <code>repo</code>"],
     ["Work across sessions", "<code>thoughts</code>, <code>recall</code>, <code>name_thought</code>, <code>decisions</code>"],
-    ["Memory", "<code>remember</code>, <code>forget</code>, <code>memory</code>, <code>record_state</code>"],
+    ["Memory", "<code>remember</code>, <code>forget</code>, <code>memory</code>, <code>record_state</code>, <code>todo</code>"],
     ["Parallel sessions", "<code>post</code>, <code>inbox</code>"],
     ["Artifacts", "<code>publish_artifact</code>, <code>artifacts</code>, <code>read_artifact</code>, <code>delete_artifact</code>"],
 ])}
@@ -292,6 +298,29 @@ pond memory restore claude:memory/<folder>/<stem> --version 2   # an earlier ver
 cannot show: the next step, a blocker, or who or what the work waits on. The status is <code>active</code>,
 <code>waiting</code>, <code>blocked</code>, <code>done</code> or <code>dropped</code>. pond shows the state on
 the <a href="/docs/thoughts/">thought</a>, with its date. It marks the state when newer work exists.</p>
+
+<h2 id="todo">Todo queue</h2>
+<p><code>todo</code> keeps the items to follow up on after a session stops: a download, an email or a review to
+wait for. Each item keeps the session and the thought where an agent added it. A thought can have many items.
+A later session calls <code>todo</code> with no arguments to get the queue. Then it opens the work of an item
+with <code>recall</code> and its <code>pond://</code> link, and closes the item with <code>done</code> or
+<code>drop</code>.</p>
+<p>An item is due all day or at a time:</p>
+<ul>
+<li>A day only (<code>2027-01-05</code>, <code>tomorrow</code>, <code>3d</code>, <code>2w</code>) makes an all-day
+item. It is due from the start of the day. Its notification comes at 09:00.</li>
+<li>A time (<code>2027-01-05 14:00</code>, <code>tomorrow 9am</code>, <code>today 17:30</code>, <code>30m</code>,
+<code>2h</code>) makes a timed item. It is due 15 minutes before the time, as a heads-up.</li>
+</ul>
+<p>When an item is due, pond tells you in two ways:</p>
+<ul>
+<li>The prompt hook puts a card of the due items before the next prompt of each session. Each line says "all day"
+or the time, for example "today at 14:00, in 12 min". A session gets each item one time a day. The card goes out
+in every hook mode, also <code>off</code>.</li>
+<li>The menu bar app shows a macOS notification one time for each due item, for example "At 14:00 (in 15 min)" or
+"Today (all day)". It checks every 5 minutes. A click on the notification opens the thought of the item with
+<code>pond open</code>.</li>
+</ul>
 
 <h2 id="decisions">Earlier decisions</h2>
 <p><code>decisions</code> finds earlier decisions about a topic in your other sessions and memory files. The MCP

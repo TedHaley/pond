@@ -237,6 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
+        TodoAlerts.shared.start()
         // The install script runs install before it opens the app. An app from the disk image offers it here, once.
         let agent = ("~/Library/LaunchAgents/wiki.pond.plist" as NSString).expandingTildeInPath
         if !FileManager.default.fileExists(atPath: agent), !UserDefaults.standard.bool(forKey: "installOffered") {

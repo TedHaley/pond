@@ -590,6 +590,26 @@ pub fn handle_opening(body: &[u8], mode: HookMode, t0: Instant) -> Outcome {
     o
 }
 
+/// Put the card of due todos before the text of an answer, in every hook mode. The session gets each due todo once
+/// a day. The answer stays as it is when the prompt is skipped, has no session, has no due todo, or the card makes
+/// the answer too large.
+pub fn with_due_todos(code: u16, body: Option<Value>, req: &Value, db: &store::Db, ix: Option<&Index>, now: i64) -> (u16, Option<Value>) {
+    let Some(session) = req["session_id"].as_str().filter(|s| !s.is_empty()).map(crate::memstore::raw_session) else {
+        return (code, body);
+    };
+    if skip_reason(req).is_some() {
+        return (code, body);
+    }
+    let Some((card, ids)) = crate::todo::due_card(db, ix, &session, now) else { return (code, body) };
+    let rest = body.as_ref().and_then(|b| b["hookSpecificOutput"]["additionalContext"].as_str()).filter(|t| !t.is_empty());
+    let text = rest.map_or_else(|| card.clone(), |t| format!("{card}\n\n{t}"));
+    let answer = json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}});
+    if answer.to_string().len() >= OUT_MAX || !crate::todo::mark_seen(db, &session, &ids, now) {
+        return (code, body);
+    }
+    (200, Some(answer))
+}
+
 /// Milliseconds since `t`, to 0.01 ms.
 fn ms(t: Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0
@@ -639,7 +659,12 @@ pub fn serve(body: &[u8], engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) 
         }
         None => handle_opening(body, mode, t0),
     };
+    let req: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     let Outcome { code, body, log } = out;
+    let (code, body) = match crate::memstore::db() {
+        Some(db) => with_due_todos(code, body, &req, db, engine.map(|e| &*e.ix), store::now() as i64),
+        None => (code, body),
+    };
     if log.parsed {
         std::thread::spawn(move || write_log(&log));
     }

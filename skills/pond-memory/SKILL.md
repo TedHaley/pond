@@ -77,6 +77,17 @@ Save a memory when:
 - Call `record_state` when you stop or hand off a piece of work.
 - `record_state` also posts a `state` message to the other agent sessions in the repo (skill pond-messages).
 
+## Todos
+
+- If a follow-up continues after this session stops, call `todo` with `action: add` and `text`. Examples are a download, an email or a review to wait for.
+- If the follow-up has a date, give `due`. A day only (2027-01-05, tomorrow, 3d, 2w) is all day. A time (2027-01-05 14:00, tomorrow 9am, 2h) gets a heads-up 15 minutes before.
+- If you do not know whether the follow-up has a time, ask the user.
+- pond tags the todo with your session and its thought. If pond cannot find your session, give `thought`.
+- To read the queue, call `todo` with no arguments. To open the work behind an item, call `recall` with its `pond://` link.
+- When an item is complete, call `todo` with `action: done` and its `id`. If it is not necessary now, use `action: drop`.
+- Use `record_state` for the state of the work. Use `todo` for a separate item to follow up on later.
+- A card titled "pond todos that are due" can come with a prompt. Tell the user about the items. Do not close them without the user.
+
 ## Do not edit memory files directly
 
 Do not edit memory files with Write, Edit or Bash, unless the user asks. pond sees such edits within seconds

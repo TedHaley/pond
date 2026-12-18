@@ -145,6 +145,20 @@ fn route(req: &Request, engine: Option<&Arc<Engine>>) -> (u16, Option<Value>) {
             }
             None => (200, Some(json!({"opening": true}))),
         },
+        // GET: the due todos with no notification yet. POST {"ids": ["t12"]}: store that a notification showed them.
+        ("GET", "/todos/due") => match crate::memstore::db() {
+            Some(db) => (200, Some(crate::todo::due_unnotified(db, engine.map(|e| &*e.ix), store::now() as i64))),
+            None => (503, Some(json!({"detail": "the memory store (store.db) did not open"}))),
+        },
+        ("POST", "/todos/notified") => {
+            let ids: Vec<String> = serde_json::from_slice::<Value>(&req.body).ok()
+                .and_then(|v| v["ids"].as_array().map(|a| a.iter().filter_map(|i| i.as_str().map(String::from)).collect()))
+                .unwrap_or_default();
+            match crate::memstore::db() {
+                Some(db) => (200, Some(json!({"marked": crate::todo::mark_notified(db, &ids, store::now() as i64)}))),
+                None => (503, Some(json!({"detail": "the memory store (store.db) did not open"}))),
+            }
+        }
         // The user's answer for a folder that pond offers: {"path": …, "decline": bool}.
         ("POST", "/index") => {
             let Some(e) = engine else { return (400, Some(json!({"detail": "pond opens its index. Try again in a moment."}))) };

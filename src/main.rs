@@ -20,6 +20,7 @@ mod memtool;
 mod open;
 mod origin;
 mod suggest;
+mod todo;
 mod remember;
 mod server;
 mod settings;
